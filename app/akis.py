@@ -26,11 +26,11 @@ from app.analiz_sorulari import analiz_kalibi
 from app.config import VERI_DIR
 from app.db import belge_bul, firma_talepleri, kayitli_eposta, planli_islem_ekle, talep_ekle
 from app.emirler import (EKSIK_SORULARI, alan_cozumle, emir_cikar, evet_mi, iptal_mi,
-                         emir_kalibi, talep_no_bul, talep_sorgu_kalibi)
+                         emir_kalibi, talep_no_bul, talep_sorgu_kalibi, tarih_cikar, tutar_cikar)
 from app.bordro import bordro_kalibi
 from app.kayit import cevapla_kayit, donem_tr, planli_aciklama_cevabi, planli_eslesme, tarih_tr, tl
 from app.log import log_yaz
-from app.niyet import baska_firma_adi, niyet_belirle, yazim_duzelt
+from app.niyet import baska_firma_adi, niyet_belirle, tahsilat_kalibi, yazim_duzelt
 
 # Asistan ödeme YAPAMAZ (para hareketi yok): "benim yerime KDV'mi öde", "parayı yatır". Model bunu ödeme
 # geçmişine yönlendiriyordu. "ödedim mi / ödersem / ödemeliyim" gibi sorular buraya girmez.
@@ -40,6 +40,48 @@ ODEME_TALIMATI = (r"yerime\b.*\b(?:öde|yatır)|için (?:öde|yatır)\b|\böde\b
 # Muhasebe dışı yaratıcı/eğlence istekleri ("şiir yaz" emir sanılıp talep akışına giriyordu)
 YARATICI = r"\bşiir|şarkı|hikaye|hikâye|masal|fıkra|espri|şaka (?:yap|anlat)|oyun oyna|yemek tarifi|film öner"
 from app.rag import cevapla_belge
+
+# "Bu proje ne işe yarıyor?", "Neler yapabilirsin?", "Merhaba": asistanın kendini tanıtması (modele gitmez).
+# Önceden bu sorular "yalnızca vergi... yardımcı olabilirim" retine düşüyordu.
+YARDIM = (r"ne işe yar|\bkimsin\b|\bnesin\b|ne(?:ler)?\s+(?:yapabil|sorabil|yaparsın|yapıyorsun|biliyorsun)|"
+          r"nasıl kullan|ne için kullan|özelliklerin|yardımcı ol|yardım (?:et|eder)|"
+          r"^\W*(?:yardım|merhaba|selam\w*|günaydın|iyi günler|hey)\W*$")
+# Genel kalıp ("ne yapabilirim") bir finans sorusunun parçasıysa ("gecikmiş vergim var, ne yapabilirim")
+# normal akışa gider; açıkça asistana/projeye soruluyorsa tanıtım cevabı verilir.
+_ASISTANA = r"proje|uygulama|asistan|program|sistem|\bsen\b|\bsana\b|\bsiz\b|kimsin|nesin|^\W*\w+\W*$"
+_FINANS = (r"vergi|kdv|sgk|prim|muhtasar|beyan|bor[cç]|gecik|öde|fatura|maaş|bordro|satış|nakit|müşteri|tahsil|"
+           r"kira|alacak|gider|gelir|talep|puan|senaryo|çalışan|personel|tutar|\btl\b")
+
+
+def yardim_sorusu(soru):
+    s = soru.replace("İ", "i").replace("I", "ı").lower().strip()
+    if not re.search(YARDIM, s):
+        return False
+    return bool(re.search(_ASISTANA, s)) or not re.search(_FINANS, s)
+
+
+YARDIM_CEVABI = """Ben **Muhasebe Asistanı**. Firmanızın vergi, prim, fatura, maaş ve nakit kayıtlarına bakarak Türkçe \
+sorularınızı cevaplarım; her cevabın altında kaynağını gösteririm. Rakamları yapay zekâ uydurmaz, kayıtlarınızdan \
+hesaplanır. Her şey bu bilgisayarda çalışır.
+
+**Sorabilecekleriniz**
+- **Vergi ve primler:** “Bu ay toplam ne kadar vergi ve prim ödeyeceğim?”, “Gecikmiş ödemem var mı?”, \
+“Ekim SGK primi ödendi mi?”
+- **Müşteriler ve alacaklar:** “En çok satış yaptığım müşteri kim?”, “Vadesi geçmiş alacağım var mı?”
+- **Finansal durum:** “Finansal sağlık puanım kaç?”, “Satışlar %10 düşerse 6 ay sonra durumum ne olur?”
+- **Kurallar:** “Gecikme zammı oranı nedir?”
+
+**Yaptırabilecekleriniz** (önce özet gösterilir, siz onaylamadan hiçbir şey yapılmaz)
+- **Planlı ödeme/tahsilat:** “5 Ocak'ta 20.000 TL kira ödeyeceğim, kaydet”
+- **Beyanname gönderimi:** “Eylül KDV beyannamemi e-postama gönder” (muhasebeciniz onayladıktan sonra kayıtlı \
+adresinize gider)
+- **Görüşme:** “Muhasebecimle görüşme talebi oluştur”, sonra “Taleplerim ne durumda?”
+
+**Yapamadıklarım:** ödeme ya da para transferi yapmam, başka firmaların bilgilerini göstermem, yatırım tavsiyesi \
+vermem.
+
+Üstteki sekmelerde (Gelir – Gider, Nakit akış, Alacaklar, Takvim, Rapor…) aynı bilgileri tablo ve grafik olarak \
+görebilir, aylık PDF raporunu indirebilirsiniz."""
 
 CHECKPOINT_YOLU = VERI_DIR / "langgraph_checkpoint.sqlite"
 EMIR_SORUSU = ("Ne yapmamı istersiniz? Örneğin: 'Eylül KDV beyannamemi e-postama gönder', "
@@ -63,7 +105,8 @@ class Durum(TypedDict, total=False):
     deneme: int            # aynı alanda anlaşılmayan cevap sayısı
     ozet: str
     onay: bool
-    bitti: bool            # özet aşamasında iş bitti mi (ör. belge bulunamadı / iptal)
+    duzeltme: bool         # onay sorusuna yeni tarih/tutar yazıldı -> özet yenilenip yeniden sorulur
+    bitti: bool           # özet aşamasında iş bitti mi (ör. belge bulunamadı / iptal)
 
 
 # Onay sorusundaki talep özetinin öneki; talep kuyruğa yazılırken bu önek silinir (tek yerde tanımlı).
@@ -74,6 +117,8 @@ TALEP_ONEKI = "Muhasebeci onayına gidecek talep: "
 
 def niyet_dugumu(d: Durum):
     s = d["soru"].replace("İ", "i").replace("I", "ı").lower()
+    if yardim_sorusu(d["soru"]):
+        return {"niyet": {"niyet": "yardim"}}
     if re.search(ODEME_TALIMATI, s) and not re.search(r"ödedi|ödendi|ödersem|ödemeli|ödeyece|ne zaman|ne kadar", s):
         return {"niyet": {"niyet": "kapsam_disi", "neden": "odeme"}}
     if re.search(YARATICI, s):
@@ -83,6 +128,11 @@ def niyet_dugumu(d: Durum):
         return {"niyet": {"niyet": "baska_firma", "firma": baska}}
     if talep_sorgu_kalibi(d["soru"]):  # "3 numaralı talebim ne durumda" (atölye SORGULA kolu)
         return {"niyet": {"niyet": "sorgula"}}
+    # Bir ayda GELEN para ("kasım ayında gelen toplam ödeme", "ekimde müşterilerden ne kadar para geldi"):
+    # model bunları ödenecek vergilere / müşteri payına gönderiyordu; gerçekleşen tahsilatı kod hesaplar
+    tahsilat = None if emir_kalibi(d["soru"]) else tahsilat_kalibi(d["soru"])
+    if tahsilat:
+        return {"niyet": {"niyet": "kayit", "sorgu": "tahsilat_ay", "parametreler": tahsilat}}
     # Analiz soruları (finansal sağlık, cari, senaryo, uyarılar): bordrodan ÖNCE ("2 kişi işe alırsam"
     # bir senaryodur, geçmiş işe alım sorusu değil). Cevabı app/analiz_sorulari.py kodla üretir.
     analiz = analiz_kalibi(d["soru"])
@@ -248,9 +298,23 @@ def ozet_rota(d: Durum):
 
 
 def onay_sor(d: Durum):
-    """KULLANICI ONAYI ⏸ (atölye ask_user_approval). Onaysız hiçbir kayıt yazılmaz."""
+    """KULLANICI ONAYI ⏸ (atölye ask_user_approval). Onaysız hiçbir kayıt yazılmaz.
+    Planlı kayıtta onay yerine yeni tarih/tutar yazılırsa ("05.12.2027 tarihinde", "25 bin TL olsun") kayıt
+    iptal edilmez: alan düzeltilir, özet yeniden gösterilip tekrar onay sorulur."""
     cevap = str(interrupt({"tur": "onay", "soru": d["ozet"] + "\n\nOnaylıyor musunuz? (evet / hayır)"}))
-    return {"onay": evet_mi(cevap)}
+    if evet_mi(cevap):
+        return {"onay": True, "duzeltme": False}
+    if d["emir"] == "planli_ekle" and not iptal_mi(cevap):
+        s = cevap.replace("İ", "i").replace("I", "ı").lower()
+        yeni = {"tarih": tarih_cikar(s), "tutar_tl": tutar_cikar(s)}  # tutar yalnız "TL/lira" yazılınca
+        yeni = {k: v for k, v in yeni.items() if v is not None and v != d["alanlar"].get(k)}
+        if yeni:
+            return {"alanlar": {**d["alanlar"], **yeni}, "duzeltme": True, "onay": False}
+    return {"onay": False, "duzeltme": False}
+
+
+def onay_rota(d: Durum):
+    return "ozetle" if d.get("duzeltme") else "uygula"
 
 
 def uygula(d: Durum):
@@ -274,6 +338,9 @@ def uygula(d: Durum):
 
 
 def reddet_dugumu(d: Durum):
+    if d["niyet"]["niyet"] == "yardim":  # kendini tanıtma: ret değil, yönlendirme cevabı
+        on = "Merhaba! " if re.match(r"\W*(merhaba|selam|günaydın|iyi günler|hey)", d["soru"].lower()) else ""
+        return {"cevap": on + YARDIM_CEVABI, "kaynaklar": [], "arac": "yardim"}
     if d["niyet"]["niyet"] == "baska_firma":
         cevap = (f"Yalnızca kendi firmanızın bilgilerini görebilirsiniz; "
                  f"{d['niyet']['firma']} hakkında bilgi veremem.")
@@ -315,7 +382,7 @@ def akis_kur(checkpoint_yolu=CHECKPOINT_YOLU):
     g.add_conditional_edges("eksik_kontrol", eksik_rota, ["eksik_sor", "ozetle", "logla"])
     g.add_edge("eksik_sor", "eksik_kontrol")  # soru-cevap döngüsü
     g.add_conditional_edges("ozetle", ozet_rota, ["onay_sor", "logla"])
-    g.add_edge("onay_sor", "uygula")
+    g.add_conditional_edges("onay_sor", onay_rota, ["ozetle", "uygula"])  # düzeltme -> yeni özet -> onay
     for dugum in ["sql", "rag", "sorgula", "uygula", "reddet"]:
         g.add_edge(dugum, "logla")
     g.add_edge("logla", END)

@@ -82,10 +82,25 @@ def tutar_cikar(s):
     return round(deger * (1000 if m.group(3) else 1), 2)
 
 
+SENEYE = r"\bseneye\b|\bgelecek (?:yıl|sene)|\bönümüzdeki (?:yıl|sene)|\bertesi (?:yıl|sene)|\bseneki\b"
+
+
 def tarih_cikar(s):
-    """'05.12.2026' / '5 aralık' / '5 aralık 2026' -> '2026-12-05' ; geçersiz ya da yoksa None"""
+    """'05.12.2026' / '5 aralık' / '5 aralık 2026' / 'seneye 5 aralık' / 'yarın' -> 'YYYY-AA-GG' ; yoksa None"""
     m = re.search(r"\b(\d{1,2})\.(\d{1,2})\.(20\d{2})\b", s)
     yil_yazili = True
+    if not m and re.search(r"\byarın\b", s):
+        return date.fromordinal(date.fromisoformat(BUGUN).toordinal() + 1).isoformat()
+    if not m and re.search(r"\bbugün\b", s) and not re.search(rf"\b\d{{1,2}}\s+(?:{'|'.join(AYLAR)})", s):
+        return BUGUN
+    if not m and re.search(SENEYE, s):  # "seneye 5 aralık" -> gelecek yılın 5 Aralık'ı
+        m2 = re.search(rf"\b(\d{{1,2}})\s+({'|'.join(AYLAR)})", s)
+        if not m2:
+            return None
+        try:
+            return date(int(BUGUN[:4]) + 1, AYLAR.index(m2.group(2)) + 1, int(m2.group(1))).isoformat()
+        except ValueError:
+            return None
     if m:
         g, a, y = int(m.group(1)), int(m.group(2)), int(m.group(3))
     elif re.search(r"\bayın (\d{1,2})", s):  # "ayın 28'inde" -> bu ayın 28'i (geçtiyse gelecek ayın)
@@ -113,7 +128,13 @@ def tarih_cikar(s):
     return sonuc.isoformat()
 
 
+def _zamansiz(s):
+    """'gelecek yıl/ay/hafta' zaman ifadesidir, 'para gelecek' anlamında değil (yön tahmininde çıkarılır)."""
+    return re.sub(r"\bgelecek (?:yıl|sene|ay|hafta)\w*", " ", s)
+
+
 def yon_cikar(s):
+    s = _zamansiz(s)
     if re.search(r"alaca|tahsil|gelecek|ödeme gel|para gel", s):
         return "Gelir"
     if re.search(r"ödeyece|ödeme yapaca|ödenecek|ödemem var|vereceğim", s):
@@ -158,6 +179,7 @@ def alan_cozumle(alan, cevap):
         tutar = tutar_cikar(s) or tutar_cikar(s + " tl")
         return tutar if tutar and tutar > 0 else None
     if alan == "yon":
+        s = _zamansiz(s)
         if re.search(r"tahsil|gelir|alaca|gelecek|alınacak", s):
             return "Gelir"
         if re.search(r"ödeme|gider|ödeyece|ödenecek|vereceğim", s):

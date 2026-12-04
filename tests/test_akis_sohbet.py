@@ -117,3 +117,37 @@ def test_model_ulasilamazsa_kurallara_doner(monkeypatch):
     n = niyet.niyet_belirle("Ekim SGK primi ödendi mi?")
     assert (n["niyet"], n["sorgu"], n["parametreler"]) == ("kayit", "durum", ["SGK primi", "2026-10"])
     assert "model_ulasilamadi" in n["hata"]
+
+
+# ---------- 2026-12-05: kendini tanıtma, "seneye", onayda düzeltme ----------
+@pytest.mark.parametrize("soru", ["Bu proje ne işe yarıyor?", "neler yapabiliriz", "Sen kimsin", "merhaba",
+                                  "Bu uygulamayı nasıl kullanırım?", "Neler sorabilirim?"])
+def test_kendini_tanitir(soru):
+    s = akis.sor(soru, "F001")
+    assert s["arac"] == "yardim" and "Sorabilecekleriniz" in s["cevap"] and s["bekleyen"] is None
+
+
+def test_finans_sorusu_tanitmaya_dusmez():
+    assert not akis.yardim_sorusu("Gecikmiş vergim var, ne yapabilirim?")
+    assert not akis.yardim_sorusu("KDV borcumu ödemek için ne yapabilirim")
+
+
+def test_seneye_tarihi_gelecek_yil_ve_gider():
+    a = konus("F001", "Seneye 5 Aralık'ta 500.000 TL ödeyeceğim, kaydet", "evet")
+    assert "05.12.2027" in a[0]["cevap"] and "ödeme yapılacak" in a[0]["cevap"]
+    kayit = db.planli_islemler("F001")[-1]
+    assert (kayit["tarih"], kayit["yon"]) == ("2027-12-05", "Gider")
+
+
+def test_onayda_tarih_duzeltilir_iptal_edilmez():
+    # ekran görüntüsündeki durum: yanlış tarihle özet çıktı, kullanıcı doğru tarihi yazdı -> "vazgeçtim" deniyordu
+    a = konus("F001", "500000 tl borcum var, ödeyeceğim kaydet", "5 aralık", "05.12.2027 tarihinde", "evet")
+    assert a[2]["bekleyen"]["tur"] == "onay" and "05.12.2027" in a[2]["cevap"]
+    assert a[3]["arac"] == "kayit"
+    assert db.planli_islemler("F001")[-1]["tarih"] == "2027-12-05"
+
+
+def test_onayda_tutar_duzeltilir_ve_hayir_iptal_eder():
+    a = konus("F001", "5 Aralık'ta 20.000 TL kira ödeyeceğim, kaydet", "hayır 25 bin TL olacak", "hayır")
+    assert "25.000,00 TL" in a[1]["cevap"] and a[2]["arac"] == "iptal"
+    assert db.planli_islemler("F001") == []

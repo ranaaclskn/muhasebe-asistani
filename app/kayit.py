@@ -122,7 +122,11 @@ def sablon_cevap(sorgu, satirlar, toplam, parametreler=None):
         if s["durum"] == "Ödendi":  # son günü de yaz: "son ödeme günü neydi" sorusu da cevaplansın
             return (f"{donem_tr(s['donem'])} {s['tur']}: {tl(s['tutar_tl'])}, son ödeme tarihi "
                     f"{tarih_tr(s['son_odeme_tarihi'])}; {tarih_tr(s['odeme_tarihi'])} tarihinde ödendi.")
-        return (f"{donem_tr(s['donem'])} {s['tur']}: {tl(s['tutar_tl'])}, durum: {s['durum']}, "
+        if s["durum"] == "Gecikti":
+            return (f"{donem_tr(s['donem'])} {s['tur']}: {tl(s['tutar_tl'])}, **henüz ödenmedi** (durum: Gecikti). "
+                    f"Son ödeme tarihi {tarih_tr(s['son_odeme_tarihi'])} idi; bu tarih geçtiği için gecikme zammı "
+                    "işliyor.")
+        return (f"{donem_tr(s['donem'])} {s['tur']}: {tl(s['tutar_tl'])}, **henüz ödenmedi** (durum: {s['durum']}), "
                 f"son ödeme tarihi {tarih_tr(s['son_odeme_tarihi'])}.")
     if sorgu == "siradaki_tur":
         s = satirlar[0]
@@ -569,6 +573,53 @@ def gun_icinde_cevabi(firma_id, bas, bit, etiket):
             "satirlar": yuk + plan, "yontem": "sablon"}
 
 
+def tahsilat_cevabi(firma_id, ay, belirsiz=""):
+    """'Kasım ayında gelen toplam ödeme', 'ekimde müşterilerden ne kadar para geldi', 'geçen ay kasaya giren para':
+    o ayda GERÇEKTEN tahsil edilen satış faturaları (tahsil günü o ayda ve bugünden önce). İçinde bulunulan ya da
+    gelecek ayda ayrıca henüz gelmemiş olanlar (vadesi o ayda açık faturalar + planlı tahsilatlar) ayrı söylenir.
+    Önceden bu sorular ödenecek vergilere, müşteri payına ya da planlı kayıtlara gidiyordu (kör set 6)."""
+    from app.db import baglan
+    con = baglan()
+    try:
+        gelen = [dict(r) for r in con.execute(
+            "SELECT id, karsi_taraf, tutar_tl, odeme_tarihi FROM faturalar WHERE firma_id=? AND tip='Satış' "
+            "AND odeme_tarihi LIKE ? AND odeme_tarihi<=? ORDER BY odeme_tarihi", (firma_id, ay + "%", BUGUN))]
+        acik = [dict(r) for r in con.execute(
+            "SELECT id, karsi_taraf, tutar_tl, vade_tarihi FROM faturalar WHERE firma_id=? AND tip='Satış' "
+            "AND vade_tarihi LIKE ? AND tarih<=? AND (odeme_tarihi IS NULL OR odeme_tarihi>?)",
+            (firma_id, ay + "%", BUGUN, BUGUN))] if ay >= BUGUN[:7] else []
+    finally:
+        con.close()
+    planli = [p for p in planli_islemler(firma_id) if p["yon"] == "Gelir" and p["tarih"][:7] == ay
+              and p["tarih"] >= BUGUN]
+    ad = donem_tr(ay)
+    toplam = round(sum(f["tutar_tl"] for f in gelen), 2)
+    if gelen:
+        musteri = {}
+        for f in gelen:
+            k = f["karsi_taraf"].replace(" (kurgusal)", "")
+            musteri[k] = round(musteri.get(k, 0) + f["tutar_tl"], 2)
+        satirlar = "\n".join(f"- {k}: {tl(v)}" for k, v in sorted(musteri.items(), key=lambda x: -x[1]))
+        cevap = (f"{ad} ayında müşterilerden tahsil edilen (gelen) toplam: **{tl(toplam)}** "
+                 f"({len(gelen)} fatura{', bugüne kadar' if ay == BUGUN[:7] else ''}).\n\n{satirlar}")
+    elif ay > BUGUN[:7]:
+        cevap = f"{ad} henüz gelmedi; bu ayda gerçekleşmiş bir tahsilat yok."
+    else:
+        cevap = f"{ad} ayında tahsil edilmiş (gelen) bir satış faturası ödemesi kayıtlarınızda yok."
+    bekleyen = round(sum(f["tutar_tl"] for f in acik) + sum(p["tutar_tl"] for p in planli), 2)
+    if bekleyen:
+        parca = []
+        if acik:
+            parca.append(f"vadesi bu ayda olan {len(acik)} açık fatura {tl(round(sum(f['tutar_tl'] for f in acik), 2))}")
+        if planli:
+            parca.append(f"eklediğiniz {len(planli)} planlı tahsilat {tl(round(sum(p['tutar_tl'] for p in planli), 2))}")
+        cevap += f"\n\nHenüz gelmemiş, {ad} içinde beklenen: **{tl(bekleyen)}** ({'; '.join(parca)})."
+    if belirsiz:  # "gelen ödeme" iki türlü anlaşılabilir: ödenecek vergiler için yol göster
+        cevap += "\n\n_Ödemeniz gereken vergi ve primleri soruyorsanız: “bu ay ne kadar vergi ödeyeceğim?”_"
+    kaynaklar = [f["id"] for f in gelen + acik] + [f"plan#{p['id']}" for p in planli]
+    return {"cevap": cevap, "kaynaklar": kaynaklar, "satirlar": gelen, "yontem": "tahsilat"}
+
+
 def cevapla_kayit(soru, firma_id, niyet):
     """Kayıt sorusunu cevapla (asıl iş _cevapla_kayit'te). Beklenen tahsilat sorusunda kullanıcının elle eklediği
     planlı tahsilatların yanında TAHSİL EDİLMEMİŞ SATIŞ FATURALARI da söylenir: yalnız planlıyı söylemek, faturadan
@@ -590,6 +641,8 @@ def _cevapla_kayit(soru, firma_id, niyet):
     sorgu, parametreler = niyet["sorgu"], niyet["parametreler"]
     if sorgu == "tahmin":  # SQL sorgusu değil: geçmiş kayıtlardan Python hesaplar
         return tahmin_cevabi(firma_id, *parametreler)
+    if sorgu == "tahsilat_ay":  # bir ayda GELEN para (gerçekleşen tahsilat): Python hesaplar
+        return tahsilat_cevabi(firma_id, *parametreler)
     if sorgu == "gun_icinde":  # 'bu hafta / önümüzdeki 7 gün' -> aralık KODLA (niyet.gun_araligi)
         return gun_icinde_cevabi(firma_id, *parametreler)
     if sorgu in ("saglik", "cari", "senaryo", "uyarilar", "alacak"):  # panel analizleri (döngüsel import olmasın diye burada)
@@ -644,7 +697,8 @@ def _cevapla_kayit(soru, firma_id, niyet):
     kaynaklar = [f"plan#{s['id']}" if "yon" in s else str(s["id"]) for s in satirlar]
     # Liste sorguları tek kayıtta da şablon: model tarihi/dönemi atıp bozuk cümle kuruyordu
     # ("Sigorta primi bu ayki ödememiz gereken...", "Geçen ay KDV ödediniz 44.307,46 TL.")
-    if len(satirlar) > 1 or sorgu in ("ay_odemeleri", "siradaki_tur", "odenmemisler", "en_yakin", "odenenler", "yil_odenenler",
+    # "durum" (X ödendi mi?) da şablonla: model "Ekiğinizde KDV ödemek bekleniyor" gibi bozuk cümle kuruyordu
+    if len(satirlar) > 1 or sorgu in ("durum", "ay_odemeleri","siradaki_tur", "odenmemisler", "en_yakin", "odenenler", "yil_odenenler",
                                       "odeme_araligi", "gec_odenenler", "gecikmis", "yaklasanlar", "planli_odemeler", "beklenen_tahsilatlar", "nakit_plani"):
         # Liste cevaplarında model değer katmıyor (küçük model satırları tek cümleye sıkıştırıyor);
         # alt alta liste + Python toplamı hem daha okunaklı hem kesin doğru, hem de daha hızlı.

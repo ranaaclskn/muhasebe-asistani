@@ -720,7 +720,10 @@ def _ay_toplam_sorgusu(s):
     Geçmiş ay -> 'odenenler' (o ay ödenenler), bu ay / gelecek -> 'ay_odemeleri' (ödenecekler).
     Tür adı geçiyorsa (Eylül SGK ödemesi) dönem sorusudur, buraya girmez."""
     ay = _soru_ayi(s)
-    if not ay or "ödeme" not in s or not re.search(r"toplam|ne kadar|hangi|neler", s):
+    # Kısa soru da sayılır: "Kasım ayı ödemelerim", "aralık ödemeleri" (model bazen belge sanıp vergi takvimini
+    # anlatıyordu; kör set 2, Z006)
+    kisa = len(re.findall(r"\w+", s)) <= 4 and re.search(r"ödemeler|ödemem|ödememiz", s)
+    if not ay or "ödeme" not in s or not (kisa or re.search(r"toplam|ne kadar|hangi|neler", s)):
         return None
     if re.search(r"ödenen\b|ödedi|ödemiş|yıl|gecik|beyan", s) or any(k in s for k, _ in _TUR_KELIMELERI):
         return None
@@ -754,6 +757,32 @@ def _fatura_kalibi(s):
     # "Kasım satışlarımız ne kadar" (ay + satış, "fatura" kelimesi yok) da o ayın faturalarıdır
     satis_ayi = re.search(r"\bsatış(?:lar)?\w*|\bciro", s) and _soru_ayi(s)
     return bool((re.search(r"fatura", s) or satis_ayi) and not re.search(r"beyan|ödeyece|ödenecek|alaca|tahsil", s))
+
+
+# Bir ayda GERÇEKLEŞMİŞ para girişi (geçmiş zaman / "gelen, giren"): "kasım ayında gelen toplam ödeme",
+# "ekimde müşterilerden ne kadar para geldi", "eylül ayı tahsilat toplamı", "geçen ay kasaya giren para".
+# Beklenen tahsilat ("gelecek", "bekliyorum", "alacak") ve vadesi gelen ÖDEMELER ("vadesi gelen vergi") hariç.
+_GELEN = (r"\bgelen\b|\bgeldi|\bgiren\b|\bgirdi|tahsil edil(?!me)|tahsil etti|tahsil ettiğ|tahsil ettik|"
+          r"tahsilat(?:lar)?(?:ımızın|ımız|ımın|ım|ın|ı)?\s*(?:toplam|ne kadar|tutar|kaç)|toplam tahsilat|"
+          r"elime geçen|elimize geçen|alınan ödeme|aldığım ödeme|aldığımız ödeme|kasaya|hesab\w* (?:gelen|giren|yatan)")
+_GELEN_DEGIL = (r"gelecek|girecek|gelir mi|gelmesi|gelme(?:di|miş)|bekle|alacak|alacağ|edilmemiş|edilmedi|açık fatura|"
+                r"vadesi gelen|sırası gelen|zamanı gelen|tarihi gelen|günü gelen|çıkan|giden|vergi|kdv|sgk|prim|"
+                r"muhtasar|beyan|bor[cç]|planl|tahmin|nakit akış")
+
+
+def tahsilat_kalibi(soru):
+    """Bir ayda gelen (tahsil edilen) para soruluyorsa [ay, belirsiz] döner, değilse None.
+    belirsiz: soru 'ödeme' kelimesini kullanıyor ('gelen ödeme'); cevap ödenecek vergiler için de yol gösterir."""
+    s = soru.replace("İ", "i").replace("I", "ı").lower()
+    if not re.search(_GELEN, s) or re.search(_GELEN_DEGIL, s):
+        return None
+    # "Ekimde ne kadar alış faturası geldi?" para girişi değil, gelen FATURA (gider) sorusudur (sunum D083)
+    if re.search(r"alış|satıcı|tedarik|harca|masraf|gider", s) or ("fatura" in s and not re.search(r"tahsil|müşteri", s)):
+        return None
+    ay = _soru_ayi(s) or _lokatif_ay(s)
+    if not ay or ay > BUGUN[:7]:
+        return None
+    return [ay, "ödeme" if "ödeme" in s else ""]
 
 
 def _planli_kalibi(s):
