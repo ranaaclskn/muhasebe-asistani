@@ -141,7 +141,7 @@ class _Rapor(FPDF):
         self.set_margins(12, 12, 12)
         self.set_auto_page_break(True, 16)
         self.set_title(f"{v['unvan']} - Aylık yönetici raporu - {v['ay_adi']}")
-        self.set_author("Kişisel Muhasebe Asistanı")
+        self.set_author("Paynora · Yerel Muhasebe Asistanı")
 
     def footer(self):
         self.set_y(-11)

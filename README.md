@@ -1,4 +1,6 @@
-# Kişisel Muhasebe Asistanı
+<p align="center"><img src="ui/paynora_amblem.svg" width="96" alt="Paynora amblemi"></p>
+
+# Paynora — Yerel Muhasebe Asistanı
 
 Firma sahiplerinin muhasebecilerine sormadan kendi **vergi ve prim ödemelerini, son ödeme tarihlerini, beyanname bilgilerini ve faturalarını** Türkçe olarak sorgulayabildiği, **tamamen yerel çalışan** bir yapay zekâ asistanı. E-posta gönderme gibi dışarıya etkisi olan işlemler **muhasebeci onayından** geçer.
 

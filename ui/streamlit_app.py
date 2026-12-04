@@ -32,8 +32,9 @@ from ui.analiz_gorunum import (ANALIZ_CSS, ay_adi, cari_html, saglik_html, senar
                                takvim_html, uyarilar_html, yaslandirma_html, yaslandirma_tablo_html)
 from ui.grafik import PENCERELER, aylik_tablo, gider_dagilimi, grafik, kisa_tl  # noqa: E402
 from ui.tablolar import ay_etiketi, excel_raporu, hareket_tablosu, nakit_html, portfoy_html  # noqa: E402
+from ui.amblem import PNG_YOLU, amblem_svg  # noqa: E402
 
-st.set_page_config(page_title="Muhasebe Asistanı", page_icon=":material/account_balance:", layout="wide",
+st.set_page_config(page_title="Paynora · Yerel Muhasebe Asistanı", page_icon=str(PNG_YOLU), layout="wide",
                    initial_sidebar_state="expanded")
 
 # (düğme yazısı, asistana giden soru): kısa yazılar yazma alanının üstüne iki satırda sığar
@@ -136,8 +137,6 @@ st.markdown("""
 /* Sohbet başlığı: turkuaz kare simge + ad + durum, sağda firma etiketi */
 .sohbet-bas { display:flex; align-items:center; gap:12px; padding:2px 0 14px; border-bottom:1px solid #eef1f5;
               margin-bottom:6px; }
-.sohbet-bas .simge { width:42px; height:42px; border-radius:11px; flex:0 0 auto; display:grid; place-items:center;
-                     background:linear-gradient(135deg, #14b8a6, #0f766e); }
 .sohbet-bas .ad { font-weight:700; color:var(--ink); font-size:1.05rem; line-height:1.2; }
 .sohbet-bas .durum { color:#0f9f6e; font-size:.8rem; font-weight:500; }
 .sohbet-bas .durum.bekliyor { color:var(--warn); }
@@ -194,8 +193,6 @@ st.markdown("""
 [data-testid="stSidebar"] button { background:transparent !important; border:1px solid rgba(255,255,255,.35) !important; }
 [data-testid="stSidebar"] button:hover { background:rgba(255,255,255,.08) !important; }
 .yan-logo { display:flex; align-items:center; gap:10px; padding-bottom:16px; border-bottom:1px solid rgba(255,255,255,.15); }
-.yan-logo .kutu { width:34px; height:34px; border-radius:6px; background:#fff; color:var(--brand) !important;
-                  display:grid; place-items:center; font-weight:800; font-size:.95rem; }
 .yan-logo .ad { font-weight:700; color:#fff !important; font-size:1rem; line-height:1.15; }
 .yan-logo .alt { font-size:.72rem; color:#9fb3c8 !important; }
 .yan-bolum { font-size:.68rem; font-weight:600; text-transform:uppercase; letter-spacing:.09em; color:#9fb3c8 !important;
@@ -203,16 +200,6 @@ st.markdown("""
 .yan-satir { display:flex; justify-content:space-between; gap:10px; font-size:.84rem; padding:3px 0; }
 .yan-satir .s { color:#9fb3c8 !important; } .yan-satir .d { color:#fff !important; text-align:right; }
 
-/* Giriş ekranı */
-.giris-sol { background:var(--brand); color:#fff; border-radius:8px; padding:36px 32px; min-height:430px;
-             display:flex; flex-direction:column; justify-content:space-between; }
-.giris-sol .marka { font-size:.75rem; letter-spacing:.12em; text-transform:uppercase; color:#9fb3c8; font-weight:600; }
-.giris-sol h2 { color:#fff; font-size:1.7rem; font-weight:700; margin:10px 0 8px; padding:0; line-height:1.25; }
-.giris-sol p { color:#c9d6e3; font-size:.95rem; margin:0; }
-.giris-sol ul { list-style:none; padding:0; margin:22px 0 0; }
-.giris-sol li { margin:0; padding:8px 0; border-top:1px solid rgba(255,255,255,.12); color:#dbe4ee; font-size:.9rem; }
-.giris-sol .not { font-size:.75rem; color:#9fb3c8; }
-.alt-not { color:var(--muted); font-size:.76rem; text-align:center; margin-top:18px; }
 /* ================= GÖRÜNÜM İYİLEŞTİRMESİ (afiş diliyle) =================
    Yalnızca renk, gölge, köşe ve vurgu; hiçbir öğenin yeri değişmez. Aşağıdaki kurallar yukarıdakileri ezer. */
 :root { --teal:#14b8a6; --teal-k:#0f766e; --kenar:#e6ebf2;
@@ -281,7 +268,6 @@ st.markdown("""
 
 /* Yan menü: lacivert geçiş, turkuaz logo */
 [data-testid="stSidebar"] { background:linear-gradient(180deg, #0d2744 0%, #12355b 55%, #174673 100%); }
-.yan-logo .kutu { background:linear-gradient(135deg, var(--teal), var(--teal-k)); color:#fff !important; border-radius:10px; }
 [data-testid="stSidebar"] button { border-radius:10px !important; }
 [data-testid="stSidebar"] .st-key-yan_planli .stButton button { background:#fff !important; border:none !important;
     box-shadow:0 6px 16px rgba(0,0,0,.18); }
@@ -290,10 +276,70 @@ st.markdown("""
 /* Aynı satırdaki özet kartları eşit boyda: kartın üst katmanları sütun yüksekliğini doldurur */
 [data-testid="stColumn"]:has(.kpi) *:has(> .kpi), [data-testid="stColumn"]:has(.kpi) *:has(.kpi) { height:100%; }
 
-/* Giriş ekranı */
-.giris-sol { background:linear-gradient(140deg, #0d2744 0%, #12355b 55%, #1b4d7e 100%); border-radius:18px;
-             box-shadow:0 14px 34px rgba(13,39,68,.22); }
-.giris-sol .marka { color:#5eead4; }
+.alt-not { color:var(--muted); font-size:.76rem; text-align:center; margin-top:18px; }
+
+/* ================= GİRİŞ EKRANI =================
+   Üstte panelin üst barıyla AYNI turkuaz yansımalı lacivert şerit (alt köşeleri yuvarlak, silik ızgara deseni),
+   altı açık gri; giriş kartı ortada ve şeridin üstüne biner. Şerit .stApp::before katmanıdır (içeriğin arkasında).
+   :has(.st-key-giris_kart) yalnızca giriş ekranında eşleşir; panel sayfaları etkilenmez. */
+.stApp:has(.st-key-giris_kart) { background:#eef2f7; }
+.stApp:has(.st-key-giris_kart)::before {
+    /* Dökülmüş boya lekesi: panelin üst barıyla aynı renk (lacivert geçiş + sağ üstte turkuaz yansıma);
+       şekli <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 860' preserveAspectRatio='none'><path d='M0 0H1440V500C1418 590 1360 640 1270 615C1190 592 1160 676 1070 698C985 718 960 640 885 652C810 664 800 770 712 778C622 786 604 694 528 684C452 674 432 742 352 738C270 734 258 624 176 612C104 602 58 668 0 646Z'/><ellipse cx='1168' cy='742' rx='22' ry='20'/><ellipse cx='1238' cy='700' rx='11' ry='10'/><ellipse cx='232' cy='700' rx='16' ry='15'/><ellipse cx='118' cy='690' rx='8' ry='8'/></svg> maskesi verir — dalgalı alt kenar, yuvarlak taşmalar, yanda küçük damlalar. Kartın altına kadar iner. */
+    content:""; position:absolute; left:0; right:0; top:0; height:max(86vh, 640px); z-index:0; pointer-events:none;
+    background:
+        radial-gradient(640px 440px at 84% 6%, rgba(20,184,166,.42), transparent 66%),
+        radial-gradient(380px 120px at 28% 62%, rgba(255,255,255,.05), transparent 70%),
+        linear-gradient(120deg, #0d2744 0%, #12355b 55%, #1b4d7e 100%);
+    -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 860' preserveAspectRatio='none'><path d='M0 0H1440V500C1418 590 1360 640 1270 615C1190 592 1160 676 1070 698C985 718 960 640 885 652C810 664 800 770 712 778C622 786 604 694 528 684C452 674 432 742 352 738C270 734 258 624 176 612C104 602 58 668 0 646Z'/><ellipse cx='1168' cy='742' rx='22' ry='20'/><ellipse cx='1238' cy='700' rx='11' ry='10'/><ellipse cx='232' cy='700' rx='16' ry='15'/><ellipse cx='118' cy='690' rx='8' ry='8'/></svg>"); mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 860' preserveAspectRatio='none'><path d='M0 0H1440V500C1418 590 1360 640 1270 615C1190 592 1160 676 1070 698C985 718 960 640 885 652C810 664 800 770 712 778C622 786 604 694 528 684C452 674 432 742 352 738C270 734 258 624 176 612C104 602 58 668 0 646Z'/><ellipse cx='1168' cy='742' rx='22' ry='20'/><ellipse cx='1238' cy='700' rx='11' ry='10'/><ellipse cx='232' cy='700' rx='16' ry='15'/><ellipse cx='118' cy='690' rx='8' ry='8'/></svg>");
+    -webkit-mask-size:100% 100%; mask-size:100% 100%; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; }
+.stApp:has(.st-key-giris_kart) [data-testid="stAppViewContainer"] { z-index:1; }
+.stApp:has(.st-key-giris_kart) .block-container { padding-top:max(6vh, 2rem); max-width:540px; }
+.giris-ust-marka { display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:26px; }
+.giris-ust-marka b { display:block; color:#fff; font-size:1.3rem; font-weight:800; letter-spacing:-.01em; line-height:1.2; }
+.giris-ust-marka em { display:block; font-style:normal; color:#5eead4; font-size:.86rem; font-weight:700;
+                      letter-spacing:.02em; }
+.giris-ust-marka span { display:block; color:#b6c6d9; font-size:.78rem; margin-top:1px; }
+.giris-ust-marka svg, .sohbet-bas svg, .yan-logo svg { flex:0 0 auto; filter:drop-shadow(0 6px 14px rgba(0,0,0,.22)); }
+/* Koyu zeminde amblem kaybolmasın: ince beyaz hale (köşe yarıçapı = boyutun 16/64'ü) */
+.giris-ust-marka svg { border-radius:14px; filter:none;
+    box-shadow:0 0 0 1.5px rgba(255,255,255,.35), 0 10px 24px rgba(0,0,0,.35); }
+.yan-logo svg { border-radius:9.5px; filter:none;
+    box-shadow:0 0 0 1.5px rgba(255,255,255,.3), 0 6px 14px rgba(0,0,0,.35); }
+.giris-bilgi { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 18px; margin-top:22px; }
+.giris-bilgi span { color:#5b6b80; font-size:.8rem; }
+.giris-bilgi span::before { content:"✓"; color:#0f9f8a; font-weight:700; margin-right:6px; }
+.giris-not { color:#9aa5b4; font-size:.72rem; text-align:center; margin-top:10px; }
+
+/* Giriş kartı */
+.st-key-giris_kart { background:#fff; border:1px solid var(--kenar) !important; border-radius:22px !important;
+                     padding:34px 32px 26px !important; box-shadow:0 2px 6px rgba(16,24,40,.04), 0 24px 60px rgba(18,53,91,.14) !important; }
+.st-key-giris_kart { position:relative; overflow:hidden; }
+.st-key-giris_kart::before { content:""; position:absolute; left:0; right:0; top:0; height:4px;
+                             background:linear-gradient(90deg, #14b8a6, #38bdf8); }
+.st-key-giris_kart [data-testid="stTextInputRootElement"]:focus-within { border-color:#14b8a6 !important;
+    box-shadow:0 0 0 3px rgba(20,184,166,.15); background:#fff; }
+.st-key-giris_kart [data-testid="stFormSubmitButton"] button {
+    background:linear-gradient(120deg, #0d2744 0%, #12355b 55%, #1b4d7e 100%) !important; border:none !important; }
+.st-key-giris_kart [data-testid="stFormSubmitButton"] button:hover { filter:brightness(1.12); }
+.giris-baslik { font-size:1.65rem; font-weight:800; color:var(--ink); letter-spacing:-.02em; line-height:1.15; }
+.giris-alt { color:var(--muted); font-size:.9rem; margin:6px 0 14px; }
+.st-key-giris_kart [data-testid="stTextInput"] label p { font-weight:600; color:#374151; font-size:.85rem; }
+.st-key-giris_kart [data-testid="stTextInputRootElement"] { border-radius:12px !important; min-height:46px;
+                                                             background:#f7f9fc; }
+.st-key-giris_kart [data-testid="stFormSubmitButton"] button { min-height:46px; border-radius:12px !important;
+    font-weight:700; box-shadow:0 10px 22px rgba(18,53,91,.25); margin-top:6px; }
+.giris-ayrac { display:flex; align-items:center; gap:12px; color:#9aa5b4; font-size:.78rem; margin:6px 0 8px; }
+.giris-ayrac::before, .giris-ayrac::after { content:""; flex:1; height:1px; background:#e6ebf2; }
+.st-key-demo_hesaplar { flex-wrap:wrap !important; justify-content:center; }
+.st-key-demo_hesaplar > div { flex:0 0 auto !important; width:auto !important; }
+.st-key-demo_hesaplar button { border-radius:999px !important; background:#f7f9fc !important; border:1px solid #e3e8ef !important;
+                               min-height:34px; padding:4px 14px !important; }
+.st-key-demo_hesaplar button:hover { border-color:var(--teal) !important; background:#f0fdfa !important; }
+.st-key-demo_hesaplar button p { font-size:.82rem !important; color:#1f2937; }
+.giris-guven { color:#8a96a6; font-size:.74rem; line-height:1.5; margin-top:14px; text-align:center; }
+.st-key-giris_kart [data-testid="InputInstructions"] { display:none; }  /* "Press Enter to submit form" */
+.giris-guven code { background:#f1f4f8; color:#12355b; padding:1px 6px; border-radius:5px; font-size:.74rem; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -338,45 +384,54 @@ def csv_indir(df, dosya, etiket="CSV indir"):
 
 
 # ---------- 1) GİRİŞ ----------
+# Demo hesapları (kurgusal firmalar): giriş kartındaki düğmeler e-posta ve şifreyi doldurur (sunumda hız için)
+DEMO_SIFRE = "Demo2026!"
+DEMO_HESAPLAR = [("Demo Gıda", "Firma", "gida@demo.local"), ("Demo Yazılım", "Firma", "yazilim@demo.local"),
+                 ("Demo Tekstil", "Firma", "tekstil@demo.local"), ("Muhasebeci", "Onay paneli", "muhasebe@demo.local")]
+
+def demo_doldur(eposta):
+    """Demo düğmesi: form alanlarını doldurur (callback; form çizilmeden önce çalışır)."""
+    st.session_state.giris_eposta = eposta
+    st.session_state.giris_sifre = DEMO_SIFRE
+
+
 def giris_ekrani():
-    _, orta, _ = st.columns([0.35, 2, 0.35])
-    with orta:
-        st.write("")
-        st.write("")
-        sol, sag = st.columns([1.1, 1], gap="medium")
-        with sol:
-            html('<div class="giris-sol"><div><div class="marka">Kişisel Muhasebe Asistanı</div>'
-                 '<h2>Vergi, prim ve ödemeleriniz tek ekranda</h2>'
-                 '<p>Kayıtlarınızı Türkçe sorun; asistan cevabı kaynağıyla birlikte versin.</p>'
-                 '<ul><li>Ödeme takvimi ve gecikme uyarıları</li><li>Aylık gelir–gider ve net durum</li>'
-                 '<li>Muhasebeci onaylı işlem talepleri</li><li>Tamamen yerel çalışan yapay zekâ</li></ul></div>'
-                 '<div class="not">Demo prototip — tüm firmalar ve rakamlar kurgusaldır.</div></div>')
-        with sag:
-            with st.container(key="giris_kart"):
-                html('<div class="kart-bas" style="border:none;padding-bottom:0"><div><div class="baslik">'
-                     'Oturum aç</div><div class="aciklama">Firma veya muhasebeci hesabınızla giriş yapın.</div>'
-                     '</div></div>')
-                with st.form("giris", border=False):
-                    eposta = st.text_input("E-posta", placeholder="ornek@demo.local")
-                    sifre = st.text_input("Şifre", type="password")
-                    if st.form_submit_button("Giriş yap", type="primary", width="stretch"):
-                        try:  # deneme sınırı db.kullanici_dogrula'da (veritabanında sayılır)
-                            kullanici = kullanici_dogrula(eposta, sifre)
-                        except GirisKilitli as e:
-                            st.error(str(e), icon=":material/lock_clock:")
-                            st.stop()
-                        if kullanici:
-                            st.session_state.kullanici = kullanici
-                            st.session_state.mesajlar = []
-                            st.rerun()
-                        else:
-                            kalan, _ = giris_durumu(eposta)
-                            st.error("E-posta veya şifre hatalı." + (f" {kalan} deneme hakkınız kaldı; sonra hesap "
-                                     f"{KILIT_DAKIKA} dakika kilitlenir." if 0 < kalan <= 2 else ""))
-                with st.expander("Demo hesapları"):
-                    st.markdown("Şifre hepsinde `Demo2026!`  \n"
-                                "Firma: `gida@demo.local`, `yazilim@demo.local`, `tekstil@demo.local`  \n"
-                                "Muhasebeci: `muhasebe@demo.local`")
+    """Kurumsal giriş ekranı: üstte lacivert şerit (logo + ad), altı açık gri; giriş kartı ortada ve şeridin
+    üstüne biner; kartın altında kısa bilgi. (Tamamen lacivert sayfa ağır duruyordu.)"""
+    html(f'<div class="giris-ust-marka">{amblem_svg(56, "pyn-giris")}<div><b>Paynora</b>'
+         '<em>Yerel Muhasebe Asistanı</em>'
+         '<span>Yapay zekâ bu bilgisayarda çalışır; verileriniz dışarı çıkmaz.</span></div></div>')
+    with st.container(key="giris_kart"):
+        html('<div class="giris-baslik">Tekrar hoş geldiniz</div>'
+             '<div class="giris-alt">Firma ya da muhasebeci hesabınızla giriş yapın.</div>')
+        with st.form("giris", border=False):
+            eposta = st.text_input("E-posta", placeholder="ornek@demo.local", key="giris_eposta")
+            sifre = st.text_input("Şifre", type="password", placeholder="••••••••", key="giris_sifre")
+            if st.form_submit_button("Giriş yap", type="primary", width="stretch", icon=":material/login:"):
+                try:  # deneme sınırı db.kullanici_dogrula'da (veritabanında sayılır)
+                    kullanici = kullanici_dogrula(eposta, sifre)
+                except GirisKilitli as e:
+                    st.error(str(e), icon=":material/lock_clock:")
+                    st.stop()
+                if kullanici:
+                    st.session_state.kullanici = kullanici
+                    st.session_state.mesajlar = []
+                    st.rerun()
+                else:
+                    kalan, _ = giris_durumu(eposta)
+                    st.error("E-posta veya şifre hatalı." + (f" {kalan} deneme hakkınız kaldı; sonra hesap "
+                             f"{KILIT_DAKIKA} dakika kilitlenir." if 0 < kalan <= 2 else ""))
+        html('<div class="giris-ayrac"><span>veya demo hesabıyla deneyin</span></div>')
+        # Yazısı kadar genişleyen, sığmazsa alt satıra inen düğmeler (dar ekranda yazı kesilmesin)
+        with st.container(horizontal=True, gap="small", key="demo_hesaplar"):
+            for ad, rol, adres in DEMO_HESAPLAR:
+                st.button(ad, key=f"demo_{adres}", on_click=demo_doldur, args=(adres,),
+                          help=f"{rol} · {adres} hesabını doldurur")
+        html(f'<div class="giris-guven">Demo şifresi: <code>{DEMO_SIFRE}</code> · 5 hatalı denemede hesap '
+             f'{KILIT_DAKIKA} dakika kilitlenir · Uygulama yalnızca bu bilgisayardan açılır.</div>')
+    html('<div class="giris-bilgi"><span>Kaynağı gösterilen cevaplar</span><span>Muhasebeci onaylı işlemler</span>'
+         '<span>Tamamen yerel · veriler bu bilgisayarda kalır</span></div>'
+         '<div class="giris-not">Demo prototip — tüm firmalar, kişiler ve rakamlar kurgusaldır.</div>')
 
 
 # ---------- 2a) KULLANICININ KENDİ EKLEDİĞİ PLANLI ÖDEME / TAHSİLATLAR ----------
@@ -461,11 +516,6 @@ def sohbet_temizle():
     st.session_state.teklif = None
 
 
-SOHBET_SIMGESI = ('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" '
-                  'stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.3'
-                  'A8.4 8.4 0 1 1 21 11.5z"/></svg>')
-
-
 def etiketler_html(m):
     """Cevabın altındaki renkli etiketler (afişteki gibi): kaynak türü, onay durumu, güvenlik.
     Ayrıntılı yol/kaynak bilgisi etiketin üzerine gelince görünür (title)."""
@@ -535,8 +585,8 @@ def asistan_bolumu(k, firma_id):
         durum = ('<div class="durum bekliyor">● cevabınızı bekliyor</div>' if bekleyen
                  else '<div class="durum">● çevrimiçi · yerel model</div>')
         firma_adi = firma_bilgisi(firma_id).get("unvan", "").replace(" Şti.", "")
-        html(f'<div class="sohbet-bas"><div class="simge">{SOHBET_SIMGESI}</div><div><div class="ad">'
-             f'Muhasebe Asistanı</div>{durum}</div><div class="firma">{escape(firma_adi)}</div></div>')
+        html(f'<div class="sohbet-bas">{amblem_svg(42, "pyn-sohbet")}<div><div class="ad">'
+             f'Paynora</div>{durum}</div><div class="firma">{escape(firma_adi)}</div></div>')
 
         soru = None
         kutu = st.container(height=640, border=False, key="sohbet_kutu", autoscroll=True)
@@ -1286,8 +1336,8 @@ def muhasebeci_paneli(k):
 # ---------- YAN MENÜ ----------
 def yan_menu(k):
     with st.sidebar:
-        html('<div class="yan-logo"><div class="kutu">MA</div><div><div class="ad">Muhasebe Asistanı</div>'
-             '<div class="alt">Kişisel muhasebe paneli</div></div></div>')
+        html(f'<div class="yan-logo">{amblem_svg(38, "pyn-yan")}<div><div class="ad">Paynora</div>'
+             '<div class="alt">Yerel muhasebe asistanı</div></div></div>')
         html('<div class="yan-bolum">Kullanıcı</div>'
              f'<div class="yan-satir"><span class="d" style="text-align:left">{escape(k["ad"])}</span></div>'
              f'<div class="yan-satir"><span class="s">{escape(k["eposta"])}</span></div>'

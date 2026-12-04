@@ -24,7 +24,7 @@ from app.akis import devam, sor
 from app.config import BUGUN
 from app.db import calistir
 
-app = FastAPI(title="Muhasebe Asistanı API", description="LangGraph + SQL + RAG; yalnızca yerel demo.")
+app = FastAPI(title="Paynora API", description="LangGraph + SQL + RAG; yalnızca yerel demo.")
 
 
 class SohbetIstegi(BaseModel):
@@ -42,7 +42,7 @@ def _firma(firma_id):
 
 @app.get("/saglik")
 def saglik():
-    return {"durum": "ok", "servis": "Muhasebe Asistanı (LangGraph)"}
+    return {"durum": "ok", "servis": "Paynora (LangGraph)"}
 
 
 @app.post("/sohbet")
