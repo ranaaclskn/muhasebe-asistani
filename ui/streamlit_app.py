@@ -3,7 +3,7 @@
 Çalıştır (proje klasöründen):  streamlit run ui/streamlit_app.py
 """
 import sys
-from datetime import date
+from datetime import date, datetime
 from html import escape
 from pathlib import Path
 
@@ -181,8 +181,12 @@ def html(metin):
 
 
 def bugun_tr():
+    """Üst bardaki tarih. Gerçek gün kullanılıyorsa (BUGUN .env'de sabitlenmemişse) saat de yazılır;
+    saat her sayfa çiziminde (tıklama, soru) güncellenir."""
     g = date.fromisoformat(BUGUN)
-    return f"{g.day} {AYLAR[g.month - 1]} {g.year}"
+    metin = f"{g.day} {AYLAR[g.month - 1]} {g.year}"
+    simdi = datetime.now()
+    return f"{metin} · {simdi:%H:%M}" if g == simdi.date() else metin
 
 
 def kpi(kolon, etiket, deger, alt="", ton=""):
