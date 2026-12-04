@@ -15,7 +15,7 @@ import streamlit as st  # noqa: E402
 
 from app.akis import devam, sor  # noqa: E402
 from app.bildirim import kuyrugu_isle, kuyrukta_bekleyenler, n8n_calisiyor  # noqa: E402
-from app.config import BUGUN  # noqa: E402
+from app.config import BUGUN, GECIKME_ZAMMI_AYLIK  # noqa: E402
 from app.emirler import konu_degisti_mi, teklif_onayi, teklif_var_mi  # noqa: E402
 from app.db import (KILIT_DAKIKA, YONLER, GirisKilitli, bekleyen_talepler, calistir, erisilebilir_firma,  # noqa: E402
                     firma_bilgisi, firma_talepleri, firmalar, giris_durumu, kayitli_eposta, kullanici_dogrula,
@@ -81,7 +81,7 @@ st.markdown("""
 .st-key-asistan_kart, .st-key-dosya_kart { border-top:3px solid var(--brand); }
 /* Üst menü sekmeleri: sekme içerikleri beyaz kart (Genel bakış kendi kartlarını çizer) */
 [class*="st-key-sekme_"] { background:#fff; border:1px solid var(--line); border-radius:8px; padding:18px 20px; }
-.st-key-ana_sekmeler [role="tab"] p { font-size:.88rem; }
+.st-key-ana_sekmeler [role="tab"] p { font-size:.82rem; }
 /* Dar ekranda (yan menü açıkken) sekmeler yana kaymak yerine ikinci satıra insin */
 .st-key-ana_sekmeler [role="tablist"] { gap:2px 14px; flex-wrap:wrap; overflow:visible; }
 .st-key-dosya_bandi { background:#fff7df; border:1px solid #f0d58c; border-radius:8px; padding:8px 14px; }
@@ -99,18 +99,59 @@ st.markdown("""
 .bolum-etiket { color:var(--muted); font-size:.72rem; font-weight:600; letter-spacing:.07em; text-transform:uppercase;
                 margin:4px 0 2px; }
 
-/* Asistan */
-.st-key-sohbet_kutu { background:#f8f9fb; border:1px solid var(--line); border-radius:6px; }
+/* Asistan (afiş tasarımı): turkuaz simgeli başlık, beyaz zemin; sağda lacivert (siz), solda açık gri (asistan)
+   yuvarlak baloncuklar; cevabın altında renkli etiketler (kaynak, onay, güvenlik). Kullanıcı mesajı içine gizli
+   .balon-ben işareti konur (Streamlit iki rolü sayfada ayırt etmiyor), CSS :has() ile sağa yaslanır. */
+.st-key-asistan_kart { border-radius:18px !important; border-top:1px solid var(--line) !important;
+                       box-shadow:0 10px 30px rgba(18,53,91,.10); }
+.st-key-sohbet_kutu { background:#fff; border:none; padding:6px 2px !important; }
+.st-key-sohbet_kutu [data-testid="stChatMessageAvatarCustom"] { display:none; }
+.st-key-sohbet_kutu [data-testid="stChatMessage"] {
+    background:#f5f7fa !important; border:1px solid #e6eaf0 !important; border-radius:14px;
+    padding:10px 14px !important; width:fit-content; max-width:88%; gap:0; margin:0 0 10px 0; }
+.st-key-sohbet_kutu [data-testid="stChatMessage"]:has(.balon-ben) {
+    background:#12355b !important; border-color:#12355b !important; margin:0 0 10px auto; padding:8px 16px !important; }
+.st-key-sohbet_kutu [data-testid="stChatMessage"]:has(.balon-ben) * { color:#fff !important; }
+.st-key-sohbet_kutu [data-testid="stChatMessageContent"] { color:#1f2937; }
+.st-key-sohbet_kutu [data-testid="stChatMessageContent"] p,
+.st-key-sohbet_kutu [data-testid="stChatMessageContent"] li { font-size:.93rem; line-height:1.5; }
+.st-key-sohbet_kutu [data-testid="stChatMessageContent"] [data-testid="stVerticalBlock"] { gap:4px; }
+/* Cevap altındaki etiketler */
+.etiketler { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px; }
+.cip { font-size:.72rem; font-weight:600; padding:2px 8px; border-radius:5px; border:1px solid; white-space:nowrap; }
+.cip.yesil { color:#0f7b5f; background:#e8f7f1; border-color:#b5e5d3; }
+.cip.gri { color:#4b5563; background:#fff; border-color:#e2e6ec; font-weight:500; }
+.cip.sari { color:#8a5a00; background:#fff6dd; border-color:#f1d68c; }
+.cip.kirmizi { color:#b42318; background:#fdf1f0; border-color:#f4c7c2; }
+.cip.mor { color:#5b3fc4; background:#f2efff; border-color:#d6ccfb; }
+/* Streamlit yalnız-HTML markdown kutusuna -16px alt boşluk veriyor: etiket satırı baloncuğun dışına taşıyordu */
+.st-key-sohbet_kutu [data-testid="stMarkdownContainer"]:has(> .etiketler) { margin-bottom:0 !important; }
+/* Onay düğmeleri baloncuğun içinde: Evet yeşil, Hayır beyaz */
+.st-key-onay_dugmeleri { gap:8px !important; margin-top:4px; }
+.st-key-onay_dugmeleri > div { width:auto !important; flex:0 0 auto !important; }
+.st-key-onay_dugmeleri button { min-height:0 !important; padding:4px 16px !important; border-radius:7px !important; }
+.st-key-evet button { background:#16a37a !important; border-color:#16a37a !important; }
+.st-key-evet button * { color:#fff !important; font-weight:600; }
+.st-key-hayir button { background:#fff !important; border:1px solid #d6dbe3 !important; }
+/* Sohbet başlığı: turkuaz kare simge + ad + durum, sağda firma etiketi */
+.sohbet-bas { display:flex; align-items:center; gap:12px; padding:2px 0 14px; border-bottom:1px solid #eef1f5;
+              margin-bottom:6px; }
+.sohbet-bas .simge { width:42px; height:42px; border-radius:11px; flex:0 0 auto; display:grid; place-items:center;
+                     background:linear-gradient(135deg, #14b8a6, #0f766e); }
+.sohbet-bas .ad { font-weight:700; color:var(--ink); font-size:1.05rem; line-height:1.2; }
+.sohbet-bas .durum { color:#0f9f6e; font-size:.8rem; font-weight:500; }
+.sohbet-bas .durum.bekliyor { color:var(--warn); }
+.sohbet-bas .firma { margin-left:auto; font-size:.78rem; color:#4b5563; border:1px solid #e2e6ec; border-radius:7px;
+                     padding:4px 10px; white-space:nowrap; }
+/* Yazma alanı ve hazır sorular yuvarlak */
+.st-key-asistan_kart [data-testid="stChatInput"] > div { border-radius:24px !important; }
+.st-key-oneriler button { border-radius:16px !important; }
 /* Asistan (giriş kutusu dahil) ilk ekrana sığsın: sohbet alanının yüksekliği ekran boyuna göre.
    Streamlit sabit yüksekliği kutunun üst katmanına (stLayoutWrapper) flex ile verir; onu eziyoruz. */
 [data-testid="stLayoutWrapper"]:has(> .st-key-sohbet_kutu) {
     flex:0 0 max(260px, calc(100vh - 600px)) !important; height:max(260px, calc(100vh - 600px)) !important; }
 .st-key-grafik_kart [role="tabpanel"] { height:150px; overflow-y:auto; overflow-x:hidden; }
-.st-key-sohbet_kutu [data-testid="stChatMessage"] { background:#fff; border:1px solid var(--line); border-radius:6px;
-                                                    padding:10px 14px; }
-.st-key-sohbet_kutu [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
-    background:#eef3f9; border-color:#d5e0ee; }
-.st-key-oneriler button { border-radius:4px !important; background:#fff !important; border:1px solid var(--line) !important;
+.st-key-oneriler button { background:#fff !important; border:1px solid var(--line) !important;
                           color:var(--ink) !important; min-height:0 !important; padding:3px 9px !important; }
 .st-key-oneriler button:hover { border-color:var(--brand) !important; color:var(--brand) !important; }
 .st-key-oneriler button p { font-size:.8rem !important; white-space:nowrap; }
@@ -172,6 +213,87 @@ st.markdown("""
 .giris-sol li { margin:0; padding:8px 0; border-top:1px solid rgba(255,255,255,.12); color:#dbe4ee; font-size:.9rem; }
 .giris-sol .not { font-size:.75rem; color:#9fb3c8; }
 .alt-not { color:var(--muted); font-size:.76rem; text-align:center; margin-top:18px; }
+/* ================= GÖRÜNÜM İYİLEŞTİRMESİ (afiş diliyle) =================
+   Yalnızca renk, gölge, köşe ve vurgu; hiçbir öğenin yeri değişmez. Aşağıdaki kurallar yukarıdakileri ezer. */
+:root { --teal:#14b8a6; --teal-k:#0f766e; --kenar:#e6ebf2;
+        --golge:0 1px 2px rgba(16,24,40,.04), 0 8px 24px rgba(18,53,91,.07); }
+.stApp { background:radial-gradient(1200px 420px at 0% 0%, rgba(20,184,166,.07), transparent 60%),
+                    radial-gradient(900px 380px at 100% 0%, rgba(29,79,134,.07), transparent 60%), #f2f5f9; }
+
+/* Üst bar: lacivert geçiş + turkuaz parıltı */
+.ust-bar { background:linear-gradient(120deg, #0d2744 0%, #12355b 55%, #1b4d7e 100%); border:none; border-radius:16px;
+           padding:18px 24px; box-shadow:0 10px 28px rgba(13,39,68,.22); position:relative; overflow:hidden; }
+.ust-bar::after { content:""; position:absolute; right:-80px; top:-120px; width:320px; height:320px; border-radius:50%;
+                  background:radial-gradient(circle, rgba(20,184,166,.35), transparent 65%); pointer-events:none; }
+.ust-bar > div { position:relative; z-index:1; }
+.ust-bar .ust-etiket { display:inline-block; color:#5eead4; background:rgba(20,184,166,.14); border:1px solid rgba(94,234,212,.3);
+                       padding:2px 10px; border-radius:999px; margin-bottom:6px; }
+.ust-bar .unvan { color:#fff; font-size:1.5rem; letter-spacing:-.01em; }
+.ust-bar .meta { color:#b6c6d9; }
+.ust-bar .sag { color:#b6c6d9; }
+.ust-bar .sag b { color:#fff; font-size:.95rem; }
+
+/* Ana sekmeler: beyaz şerit içinde hap düğmeler, seçili sekme lacivert */
+.st-key-ana_sekmeler [role="tablist"]:not([role="tabpanel"] [role="tablist"]) {
+    background:#fff; border:1px solid var(--kenar); border-radius:14px; padding:5px; gap:4px 1px !important;
+    box-shadow:var(--golge); border-bottom:1px solid var(--kenar) !important; }
+.st-key-ana_sekmeler [role="tablist"]:not([role="tabpanel"] [role="tablist"]) [role="tab"] {
+    border-radius:10px; padding:5px 6px !important; border:none !important; box-shadow:none !important;
+    transition:background .15s; }
+.st-key-ana_sekmeler [role="tablist"]:not([role="tabpanel"] [role="tablist"]) [role="tab"]:hover { background:#eef3f9; }
+.st-key-ana_sekmeler [role="tablist"]:not([role="tabpanel"] [role="tablist"]) [role="tab"][aria-selected="true"] {
+    background:linear-gradient(135deg, #12355b, #1b4d7e); }
+.st-key-ana_sekmeler [role="tablist"]:not([role="tabpanel"] [role="tablist"]) [role="tab"][aria-selected="true"] * {
+    color:#fff !important; }
+.st-key-ana_sekmeler [role="tablist"]:not([role="tabpanel"] [role="tablist"]) [role="tab"]::after,
+.st-key-ana_sekmeler [role="tablist"]:not([role="tabpanel"] [role="tablist"]) [role="tab"]::before { display:none !important; }
+
+/* Özet kartları: üstte renkli vurgu çizgisi, gölge, büyük rakam */
+.kpi { border:1px solid var(--kenar); border-radius:14px; padding:14px 18px; box-shadow:var(--golge);
+       position:relative; overflow:hidden; transition:transform .15s, box-shadow .15s; }
+.kpi:hover { transform:translateY(-2px); box-shadow:0 2px 4px rgba(16,24,40,.05), 0 14px 30px rgba(18,53,91,.10); }
+.kpi::before { content:""; position:absolute; left:0; right:0; top:0; height:4px;
+               background:linear-gradient(90deg, var(--teal), #38bdf8); }
+.kpi.kotu, .kpi.iyi { border-left:1px solid var(--kenar); }
+.kpi.kotu::before { background:linear-gradient(90deg, #ef4444, #f97316); }
+.kpi.iyi::before { background:linear-gradient(90deg, #16a34a, #14b8a6); }
+.kpi .deger { font-size:1.6rem; letter-spacing:-.015em; margin-top:6px; }
+
+/* Kartlar: yuvarlak köşe + yumuşak gölge; başlığın yanında turkuaz çizgi */
+.st-key-asistan_kart, .st-key-grafik_kart, .st-key-yaklasan_kart, .st-key-alt_kart, .st-key-giris_kart,
+.st-key-uyari_kart, .st-key-takvim_kart, .st-key-dosya_kart, .st-key-saglik_kart, [class*="st-key-sekme_"] {
+    border:1px solid var(--kenar) !important; border-radius:16px !important; box-shadow:var(--golge); }
+.st-key-asistan_kart { box-shadow:0 2px 4px rgba(16,24,40,.04), 0 14px 34px rgba(18,53,91,.10); }
+.kart-bas .baslik::before { content:""; display:inline-block; width:4px; height:15px; border-radius:2px; margin-right:9px;
+                            vertical-align:-2px; background:linear-gradient(180deg, var(--teal), var(--teal-k)); }
+.kart-bas { border-bottom-color:#eef1f5; }
+.rozet { border-radius:999px; padding:3px 10px; }
+.uyari-kutu { border-radius:12px !important; }
+.odeme { border-radius:8px; padding-left:6px; padding-right:6px; transition:background .12s; }
+.odeme:hover { background:#f6f9fc; }
+.ozet3 { border-radius:12px; border-color:var(--kenar); background:#fbfcfe; }
+
+/* Düğmeler */
+.stButton button, .stDownloadButton button { border-radius:10px !important; }
+.stButton button[kind="primary"], .stDownloadButton button[kind="primary"] {
+    background:linear-gradient(135deg, #12355b, #1b4d7e) !important; border:none !important; }
+.st-key-oneriler button:hover { border-color:var(--teal) !important; color:var(--teal-k) !important; background:#f0fdfa !important; }
+
+/* Yan menü: lacivert geçiş, turkuaz logo */
+[data-testid="stSidebar"] { background:linear-gradient(180deg, #0d2744 0%, #12355b 55%, #174673 100%); }
+.yan-logo .kutu { background:linear-gradient(135deg, var(--teal), var(--teal-k)); color:#fff !important; border-radius:10px; }
+[data-testid="stSidebar"] button { border-radius:10px !important; }
+[data-testid="stSidebar"] .st-key-yan_planli .stButton button { background:#fff !important; border:none !important;
+    box-shadow:0 6px 16px rgba(0,0,0,.18); }
+[data-testid="stSidebar"] .st-key-yan_planli .stButton button:hover { background:#e9fbf8 !important; }
+.kpi { min-height:118px; }
+/* Aynı satırdaki özet kartları eşit boyda: kartın üst katmanları sütun yüksekliğini doldurur */
+[data-testid="stColumn"]:has(.kpi) *:has(> .kpi), [data-testid="stColumn"]:has(.kpi) *:has(.kpi) { height:100%; }
+
+/* Giriş ekranı */
+.giris-sol { background:linear-gradient(140deg, #0d2744 0%, #12355b 55%, #1b4d7e 100%); border-radius:18px;
+             box-shadow:0 14px 34px rgba(13,39,68,.22); }
+.giris-sol .marka { color:#5eead4; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -339,43 +461,106 @@ def sohbet_temizle():
     st.session_state.teklif = None
 
 
+SOHBET_SIMGESI = ('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" '
+                  'stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.3'
+                  'A8.4 8.4 0 1 1 21 11.5z"/></svg>')
+
+
+def etiketler_html(m):
+    """Cevabın altındaki renkli etiketler (afişteki gibi): kaynak türü, onay durumu, güvenlik.
+    Ayrıntılı yol/kaynak bilgisi etiketin üzerine gelince görünür (title)."""
+    arac, kaynaklar, metin = m.get("arac", ""), m.get("kaynaklar") or [], m.get("metin", "")
+    bekleyen = m.get("bekleyen") or {}
+    ayrinti = escape(f"Yol: {arac or '—'} · Kaynak: {', '.join(kaynaklar) or '—'}")
+    e = []
+    if bekleyen:
+        if bekleyen.get("tur") == "onay":
+            e.append(("sari", "Muhasebeci onayına gidecek" if "Muhasebeci onayına gidecek" in metin
+                      else "Onaylarsanız kaydedilir"))
+        else:
+            e.append(("sari", "Cevabınız bekleniyor"))
+    elif arac in ("sql", "sorgula"):
+        e.append(("yesil", "Kaynak: kayıtlarınız · SQL" if kaynaklar else "Kayıtlarınızda arandı"))
+    elif arac == "rag":
+        e.append(("mor", "Kaynak: belgeler" if kaynaklar else "Belgelerde arandı"))
+        e += [("gri", k) for k in kaynaklar[:2]]
+    elif arac == "talep":
+        e.append(("sari", "Muhasebeci onayına iletildi"))
+    elif arac == "kayit":
+        e.append(("yesil", "Planlı kayıt eklendi"))
+    elif arac == "ret":
+        if "firma" in metin.lower() and "kendi" in metin.lower():
+            e.append(("kirmizi", "Firma verisi korunur"))
+        elif "Ödeme yapamam" in metin:
+            e.append(("kirmizi", "Para hareketi yapılmaz"))
+        else:
+            e.append(("gri", "Kapsam dışı"))
+    elif arac == "iptal":
+        e.append(("gri", "Hiçbir kayıt oluşturulmadı"))
+    elif m.get("kaynak"):  # eski oturumdan kalan mesaj
+        e.append(("gri", m["kaynak"]))
+    if "gecikme zammı" in metin.lower():
+        e.append(("gri", f"Aylık %{GECIKME_ZAMMI_AYLIK:g}".replace(".", ",")))
+    if not e:
+        return ""
+    return '<div class="etiketler">' + "".join(
+        f'<span class="cip {ton}" title="{ayrinti}">{escape(yazi)}</span>' for ton, yazi in e) + "</div>"
+
+
+def balon(m, onay_dugmeleri=False):
+    """Tek sohbet baloncuğu. Kullanıcı baloncuğuna gizli .balon-ben işareti konur (CSS sağa yaslar, lacivert yapar).
+    onay_dugmeleri: asistan onay bekliyorsa Evet/Hayır baloncuğun içinde çıkar; tıklanan cevap döner."""
+    ben = m["rol"] == "user"
+    secim = None
+    with st.chat_message(m["rol"], avatar=KULLANICI_AVATAR if ben else ASISTAN_AVATAR):
+        if ben:
+            html('<span class="balon-ben"></span>')
+        st.write(m["metin"])
+        if not ben:
+            etiket = etiketler_html(m)
+            if etiket:
+                html(etiket)
+        if onay_dugmeleri:
+            with st.container(horizontal=True, key="onay_dugmeleri"):
+                if st.button("Evet", key="evet"):
+                    secim = "evet"
+                if st.button("Hayır", key="hayir"):
+                    secim = "hayır"
+    return secim
+
+
 def asistan_bolumu(k, firma_id):
     with st.container(key="asistan_kart"):
         bekleyen = st.session_state.get("bekleyen")
-        kart_basligi("Muhasebe Asistanı",
-                     "Kayıtlarınıza bakarak cevaplar ve kaynağını gösterir. Dışarıya etkisi olan işlemler "
-                     "muhasebeci onayına iletilir.",
-                     "Cevabınız bekleniyor" if bekleyen else "Çevrimiçi", "" if bekleyen else "yesil")
+        durum = ('<div class="durum bekliyor">● cevabınızı bekliyor</div>' if bekleyen
+                 else '<div class="durum">● çevrimiçi · yerel model</div>')
+        firma_adi = firma_bilgisi(firma_id).get("unvan", "").replace(" Şti.", "")
+        html(f'<div class="sohbet-bas"><div class="simge">{SOHBET_SIMGESI}</div><div><div class="ad">'
+             f'Muhasebe Asistanı</div>{durum}</div><div class="firma">{escape(firma_adi)}</div></div>')
 
+        soru = None
         kutu = st.container(height=640, border=False, key="sohbet_kutu", autoscroll=True)
         with kutu:
             if not st.session_state.mesajlar:
-                with st.chat_message("assistant", avatar=ASISTAN_AVATAR):
-                    st.markdown(f"Merhaba, {k['ad']}. Ödemeleriniz, vergi ve primleriniz, maaşlar, faturalar ve "
-                                "planladığınız tahsilatlar hakkında soru sorabilirsiniz; finansal sağlık puanınızı, "
-                                "müşteri dağılımınızı ve “satışlar düşerse ne olur?” gibi senaryoları da sorabilirsiniz. "
-                                "Yazma alanının üstündeki hazır sorulardan biriyle başlayabilir ya da kendi sorunuzu "
-                                "yazabilirsiniz.")
-            for m in st.session_state.mesajlar:  # önceki mesajları yeniden çiz
-                with st.chat_message(m["rol"], avatar=ASISTAN_AVATAR if m["rol"] == "assistant" else KULLANICI_AVATAR):
-                    st.write(m["metin"])
-                    if m.get("kaynak"):
-                        st.caption(m["kaynak"])
+                balon({"rol": "assistant", "metin": f"Merhaba, {k['ad']}. Ödemeleriniz, vergi ve primleriniz, maaşlar, "
+                       "faturalar ve planladığınız tahsilatlar hakkında soru sorabilirsiniz; finansal sağlık "
+                       "puanınızı, müşteri dağılımınızı ve “satışlar düşerse ne olur?” gibi senaryoları da "
+                       "sorabilirsiniz. Yazma alanının üstündeki hazır sorulardan biriyle başlayabilir ya da kendi "
+                       "sorunuzu yazabilirsiniz."})
+            son = len(st.session_state.mesajlar) - 1
+            for i, m in enumerate(st.session_state.mesajlar):  # önceki mesajları yeniden çiz
+                onayda = i == son and bekleyen and bekleyen.get("tur") == "onay" and m["rol"] == "assistant"
+                soru = balon(m, onay_dugmeleri=onayda) or soru
 
         # Hazır sorular sohbet kutusunun DIŞINDA, yazma alanının hemen üstünde sabit: önceden kutunun içinde
         # son mesajın altındaydı; yeni mesaj yazılınca cevap gelene kadar mesajların üstünde kalıyordu.
         # Asistan bir soru sorduysa (LangGraph interrupt) sonraki mesaj o soruya CEVAP olarak gider.
-        soru = None
+        # Onay sorusunda Evet/Hayır baloncuğun içindedir (yukarıda).
         with st.container(horizontal=True, gap="small", key="oneriler"):
-            if bekleyen and bekleyen.get("tur") == "onay":  # onay sorusunda butonlar da var
-                if st.button("Evet", key="evet", icon=":material/check:"):
-                    soru = "evet"
-                if st.button("Hayır", key="hayir", icon=":material/close:"):
-                    soru = "hayır"
-            elif bekleyen:
+            if bekleyen and bekleyen.get("tur") != "onay":
                 if st.button("Vazgeç", key="vazgec", icon=":material/undo:"):
                     soru = "vazgeç"
-            else:
+            elif not bekleyen:
                 if st.session_state.mesajlar:  # şeridin başında: yana kaydırmadan görünsün
                     st.button("Temizle", key="temizle", icon=":material/restart_alt:", help="Sohbeti temizle",
                               on_click=sohbet_temizle)
@@ -399,22 +584,17 @@ def asistan_bolumu(k, firma_id):
                 bekleyen, on_not = None, "_Yarım kalan işlemi iptal ettim._\n\n"
             st.session_state.mesajlar.append({"rol": "user", "metin": soru})
             with kutu:
-                with st.chat_message("user", avatar=KULLANICI_AVATAR):
-                    st.write(soru)
+                balon(st.session_state.mesajlar[-1])
                 with st.chat_message("assistant", avatar=ASISTAN_AVATAR):
-                    with st.spinner("Kayıtlarınıza bakıyorum..."):
+                    with st.spinner("yazıyor…"):
                         if bekleyen:  # KALDIĞI YERDEN devam (Command(resume=...))
                             s = devam(soru, st.session_state.thread_id)
                         else:         # yeni soru, yeni thread
                             s = sor(akisa, firma_id, k["id"])
-                    if s["bekleyen"]:
-                        kaynak = "Yol: soru · Cevabınız bekleniyor"
-                    else:
-                        kaynak = f"Yol: {s['arac']} · Kaynak: {', '.join(s['kaynaklar']) or '—'}"
                     s["cevap"] = on_not + s["cevap"]
                     st.write(s["cevap"])
-                    st.caption(kaynak)
-            st.session_state.mesajlar.append({"rol": "assistant", "metin": s["cevap"], "kaynak": kaynak})
+            st.session_state.mesajlar.append({"rol": "assistant", "metin": s["cevap"], "arac": s["arac"],
+                                              "kaynaklar": list(s["kaynaklar"]), "bekleyen": s["bekleyen"]})
             st.session_state.bekleyen = s["bekleyen"]
             st.session_state.thread_id = s["thread_id"] if s["bekleyen"] else None
             if not s["bekleyen"] and teklif_var_mi(s["cevap"]):
