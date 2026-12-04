@@ -182,11 +182,20 @@ def html(metin):
 
 def bugun_tr():
     """Üst bardaki tarih. Gerçek gün kullanılıyorsa (BUGUN .env'de sabitlenmemişse) saat de yazılır;
-    saat her sayfa çiziminde (tıklama, soru) güncellenir."""
+    saat ust_bar fragment'ı ile kendiliğinden güncellenir."""
     g = date.fromisoformat(BUGUN)
     metin = f"{g.day} {AYLAR[g.month - 1]} {g.year}"
     simdi = datetime.now()
     return f"{metin} · {simdi:%H:%M}" if g == simdi.date() else metin
+
+
+# st.fragment(run_every=...): yalnızca bu fonksiyon 10 sn'de bir yeniden çizilir (sayfanın geri kalanı ve
+# asistan etkilenmez), böylece saat dakika değişiminden en geç 10 sn sonra güncellenir.
+@st.fragment(run_every="10s")
+def ust_bar(etiket, unvan, meta, ad):
+    html(f'<div class="ust-bar"><div><div class="ust-etiket">{escape(etiket)}</div>'
+         f'<div class="unvan">{escape(unvan)}</div><div class="meta">{escape(meta)}</div></div>'
+         f'<div class="sag"><b>{bugun_tr()}</b><br>{escape(ad)}</div></div>')
 
 
 def kpi(kolon, etiket, deger, alt="", ton=""):
@@ -792,9 +801,7 @@ def firma_paneli(k, goruntulenen=None):
     meta = " · ".join(x for x in [firma.get("tur"), firma.get("sektor"),
                                   f"Vergi No {firma['vergi_no']}" if firma.get("vergi_no") else ""] if x)
     etiket = "Müşteri dosyası · salt okunur" if salt_okunur else "Genel bakış"
-    html(f'<div class="ust-bar"><div><div class="ust-etiket">{etiket}</div>'
-         f'<div class="unvan">{escape(g["unvan"])}</div><div class="meta">{escape(meta)}</div></div>'
-         f'<div class="sag"><b>{bugun_tr()}</b><br>{escape(k["ad"])}</div></div>')
+    ust_bar(etiket, g["unvan"], meta, k["ad"])
 
     mesaj = st.session_state.pop("planli_mesaj", None)  # planlı kayıt eklendi/silindi: her yerden görünsün
     if mesaj:
@@ -1026,10 +1033,8 @@ def firma_portfoyu(talepler, k):
 
 def muhasebeci_paneli(k):
     talepler = bekleyen_talepler()
-    html('<div class="ust-bar"><div><div class="ust-etiket">Muhasebeci paneli</div>'
-         '<div class="unvan">Onay kuyruğu</div>'
-         '<div class="meta">Asistanın firmalardan topladığı işlem talepleri; onaylanmadan hiçbiri yapılmaz.</div></div>'
-         f'<div class="sag"><b>{bugun_tr()}</b><br>{escape(k["ad"])}</div></div>')
+    ust_bar("Muhasebeci paneli", "Onay kuyruğu",
+            "Asistanın firmalardan topladığı işlem talepleri; onaylanmadan hiçbiri yapılmaz.", k["ad"])
     st.write("")
     kuyrukta = len(kuyrukta_bekleyenler())
     c1, c2, c3, _ = st.columns([1, 1, 1, 1])
