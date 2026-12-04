@@ -393,21 +393,22 @@ _PLANLI_KONU = ("kira", "kredi", "taksit", "tedarik", "elektrik", "doğalgaz", "
 def planli_eslesme(soru, firma_id):
     """'Anadolu Lojistik ne zaman ödeyecek?', 'Tedarikçiye ne zaman ödeme yapacağız?', 'Kredi taksitim ne kadar?'
     -> soruda bir planlı kaydın karşı tarafı ya da konusu geçiyor ve zaman/tutar soruluyorsa o kayıtların id'leri.
-    Geçmiş zaman ('ödedi') ve emir cümleleri buraya girmez. Eşleşme yoksa []."""
+    Geçmiş zaman ('ödedi') ve emir cümleleri buraya girmez. Eşleşme yoksa [].
+    Önce bugünden sonraki kayıtlar aranır; hiç yoksa tarihi GEÇMİŞ eşleşen kayıt verilir (cevap "tarihi geçti, ödendi
+    mi kontrol edin" der). Önceden geçmiş kayıtlar elendiği için "Ofis kirası ne zaman?" sorusu, kiranın tarihi
+    geçince alakasız başka bir planlı ödemeyle cevaplanıyordu (sunum seti, 5 Aralık)."""
     s = soru.replace("İ", "i").replace("I", "ı").lower()
     if not re.search(r"ne zaman|ne kadar|kaç|hangi gün|tarih", s) or re.search(r"ödedi|ödendi|ödemiş|kaydet|ekle", s):
         return []
-    idler = []
+    idler, gecmis = [], []
     for r in planli_islemler(firma_id):
-        if r["tarih"] < BUGUN:
-            continue
         karsi = (r["karsi_taraf"] or "").replace("(kurgusal)", "").strip().lower()
         ilk = next((w for w in re.findall(r"\w+", karsi) if len(w) >= 4 and w != "demo"), "")
         aciklama = r["aciklama"].lower()
         konu = any(k[:5] in s and k in aciklama for k in _PLANLI_KONU)
         if (ilk and re.search(rf"\b{re.escape(ilk[:5])}", s)) or konu:
-            idler.append(str(r["id"]))
-    return idler
+            (gecmis if r["tarih"] < BUGUN else idler).append(str(r["id"]))
+    return idler or gecmis[-1:]  # gelecekte yoksa en son (en yakın geçmiş) eşleşen kayıt
 
 
 def planli_eslesen_cevabi(firma_id, *idler):

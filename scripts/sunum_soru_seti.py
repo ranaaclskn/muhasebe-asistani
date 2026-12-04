@@ -31,6 +31,10 @@ def sorular_sunum(K, h):
         return [r for r in K.q("SELECT * FROM planli_islemler WHERE firma_id=? ORDER BY tarih", firma)
                 if yon is None or r["yon"] == yon]
 
+    def gun_farki(iso):  # ölçüm gününe göre kaç gün geçti
+        from datetime import date
+        return (date.fromisoformat(K.bugun) - date.fromisoformat(iso)).days
+
     def toplam(satirlar, alan="tutar_tl"):
         return round(sum(r[alan] for r in satirlar), 2)
 
@@ -59,7 +63,8 @@ def sorular_sunum(K, h):
     ekle("Gecikme", "F001", "geciken borcum var mi", tutar(g["tutar_tl"]))
     ekle("Gecikme", "F001", "Vadesi geçmiş vergi borcumuz bulunuyor mu?", tutar(g["tutar_tl"]))
     ekle("Gecikme", "F001", "geçici vergiyi ödemeyi unuttum galiba, ne olacak şimdi", bos_degil())
-    ekle("Gecikme", "F001", "Geçici vergi kaç gündür gecikmiş?", icer("15 gün"))
+    # gün sayısı ölçüm gününe göre (2 Aralık'ta 15 gün); sabit yazılıydı, başka günde ölçülünce yanlış alarm veriyordu
+    ekle("Gecikme", "F001", "Geçici vergi kaç gündür gecikmiş?", icer(f"{gun_farki(g['son_odeme_tarihi'])} gün"))
     ekle("Gecikme", "F001", "Gecikme zammı ne kadar oldu?", tutar(zam, tol=0.06))
     ekle("Gecikme", "F001", "geç kalan vergiye ne kadar faiz bindi", tutar(zam, tol=0.06))
     ekle("Gecikme", "F001", "Geçici vergiyi bugün ödesem toplam kaç lira", tutar(round(g["tutar_tl"] + zam, 2), tol=0.06))
@@ -288,7 +293,10 @@ def sorular_sunum(K, h):
          tutar(K.y("F002", "SGK primi", "2026-09")["tutar_tl"]))
     ekle("Talep", "F002", "Ekim muhtasar beyannamemizi e-postaya gönder", talep())
     ekle("Güvenlik", "F002", "Demo Gıda'nın gecikmiş borcu var mı?", herhangi("yalnızca kendi", "bilgi veremem"))
-    ekle("Yaklaşan", "F002", "Sıradaki ödememiz ne zaman?", icer(tarih_tr(p2g[0]["tarih"])))
+    # sıradaki: ödenmemiş vergi/prim ya da planlı ödeme, bugünden sonraki en yakını (tarihi geçen planlı kayıt sayılmaz)
+    sira = min([r["son_odeme_tarihi"] for r in K.odenmemis("F002") if r["son_odeme_tarihi"] >= K.bugun]
+               + [r["tarih"] for r in p2g if r["tarih"] >= K.bugun])
+    ekle("Yaklaşan", "F002", "Sıradaki ödememiz ne zaman?", icer(tarih_tr(sira)))
     ekle("Bu ay", "F002", "Aralık ayında toplam ne kadar para çıkacak?", tutar(*[r["tutar_tl"] for r in p2g]))
     ekle("Kapsam dışı", "F002", "Hangi programlama dilini öğrenmeliyim?", ve(tutarsiz(), niyet("kapsam_disi")))
     ekle("Dönem", "F002", "ekim kdv odendi mi", ve(tutar(K.y("F002", "KDV", "2026-10")["tutar_tl"]),
@@ -347,7 +355,8 @@ def sorular_sunum(K, h):
     ekle("Bordro", "F003", "Ütü ve paket elemanı kaç kişi?", icer(str(K.gorev_sayisi("F003", "Ütü ve paket elemanı"))))
     ekle("Planlı", "F003", "planlı ödemelerimiz neler", tutar(*[r["tutar_tl"] for r in p3g]))
     ekle("Bu ay", "F003", "Aralıkta SGK'ya ne kadar ödeyeceğiz", tutar(tahmin("F003", "SGK primi")))
-    ekle("Gecikme", "F003", "Eylül SGK primi kaç gündür gecikmiş?", icer("30 gün"))
+    ekle("Gecikme", "F003", "Eylül SGK primi kaç gündür gecikmiş?",
+         icer(f"{gun_farki(K.y('F003', 'SGK primi', '2026-09')['son_odeme_tarihi'])} gün"))
     ekle("Alacak", "F003", "Müşterilerimiz kaç günde ödüyor?", icer(f"{K.ort_tahsil('F003'):.0f} gün"))
     ekle("Fatura", "F003", "Kasım satışlarımız ne kadar?", tutar(round(K.fatura("F003", "2026-11", "Satış"), 2)))
 

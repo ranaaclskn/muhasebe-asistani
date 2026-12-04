@@ -839,12 +839,99 @@ def sorular_kor6(K):
     return S
 
 
+def sorular_kor7(K):
+    """YEDİNCİ KÖR set (5 Aralık 2026): GÖRELİ ZAMAN ifadeleri — geçen/önceki/bir önceki ay, iki/üç ay önce,
+    sonraki/gelecek/önümüzdeki ay, iki ay sonra, son/önceki/geçmiş N ay, önümüzdeki/sonraki N ay. Sonuçlara
+    bakılmadan yazıldı. Tanımlar (bugün 23 Kasım): son N ay = bu aydan önceki N TAM ay; önümüzdeki N ay = bu aydan
+    SONRAKİ N ay (kayıt yoksa son 3 dönem ortalamasıyla tahmin)."""
+    B, S = K.bugun, []
+    bu = B[:7]
+
+    def ay(n):  # bu aydan n ay ötesi ('YYYY-AA'); n<0 geçmiş
+        y, a = int(bu[:4]), int(bu[5:7]) - 1 + n
+        return f"{y + a // 12}-{a % 12 + 1:02d}"
+
+    def ekle(kat, firma, soru, kontrol):
+        S.append((f"R{len(S) + 1:03d}", kat, firma, soru, kontrol))
+
+    def odenen_ay(firma, a, tur=None):
+        return [r for r in K.odenen(firma, a + "-01", a + "-31", tur)]
+
+    def toplam(rs):
+        return round(sum(r["tutar_tl"] for r in rs), 2)
+
+    def tahmin(firma, tur):
+        r = K.q("SELECT tutar_tl FROM yukumlulukler WHERE firma_id=? AND tur=? ORDER BY donem DESC LIMIT 3", firma, tur)
+        return round(sum(x["tutar_tl"] for x in r) / len(r), 2)
+
+    def ay_tahmini(firma):
+        return round(sum(tahmin(firma, t) for t in ("KDV", "Muhtasar", "SGK primi")), 2)
+
+    def ay_tutari(firma, a):  # o ayın ödenmemiş kayıtları; kayıt yoksa tahmin
+        kayit = K.ay_odenmemis(firma, a)
+        return toplam(kayit) if kayit else ay_tahmini(firma)
+
+    def bordro_net(firma, donem):
+        return round(K.bordro(firma, donem)["net"], 2)
+
+    # --- Geçmiş: tek ay ---
+    for firma, soru, n in [("F001", "önceki ay ne kadar vergi ödedim", -1),
+                           ("F002", "bir önceki ay yaptığımız ödemeler", -1),
+                           ("F003", "geçen ay devlete ne kadar ödedik", -1),
+                           ("F001", "iki ay önce ne ödedim", -2),
+                           ("F002", "3 ay önce hangi ödemeleri yaptım", -3)]:
+        rs = odenen_ay(firma, ay(n))
+        ekle("Geçmiş ay", firma, soru, tutar(toplam(rs)) if len(rs) > 1 else tutar(*[r["tutar_tl"] for r in rs]))
+    rs = odenen_ay("F003", ay(-3), "KDV")
+    ekle("Geçmiş ay", "F003", "üç ay önce ne kadar kdv ödedim", tutar(*[r["tutar_tl"] for r in rs]))
+    ekle("Geçmiş ay", "F001", "önceki ayın kdv'si ne kadar", tutar(K.y("F001", "KDV", ay(-1))["tutar_tl"]))
+
+    # --- Geçmiş: son / önceki / geçmiş N ay (önceki N tam ay) ---
+    for firma, soru, n, tur in [("F001", "son 5 ayda ne kadar ödeme yaptım", 5, None),
+                                ("F002", "önceki beş ayda ödediğim toplam vergi", 5, None),
+                                ("F003", "geçmiş 4 ayda toplam ne ödedim", 4, None),
+                                ("F001", "son iki ayda ödediğim muhtasar", 2, "Muhtasar"),
+                                ("F002", "son 3 ayda ödenen sgk primleri toplamı", 3, "SGK primi"),
+                                ("F003", "önceki 6 ayda ödediğim kdv toplamı", 6, "KDV")]:
+        rs = K.odenen(firma, ay(-n) + "-01", ay(-1) + "-31", tur)
+        ekle("Son N ay", firma, soru, tutar(toplam(rs)))
+
+    # --- Gelecek: tek ay ---
+    ekle("Gelecek ay", "F001", "sonraki ay ne kadar ödeyeceğim", tutar(ay_tutari("F001", ay(1))))
+    ekle("Gelecek ay", "F002", "gelecek ay vergi ve prim toplamı ne olur", tutar(ay_tutari("F002", ay(1))))
+    ekle("Gelecek ay", "F003", "önümüzdeki ay hangi vergileri ödeyeceğim",
+         ve(icer("KDV", "Muhtasar", "SGK"), tutar(ay_tutari("F003", ay(1)))))
+    ekle("Gelecek ay", "F001", "iki ay sonra ne kadar ödemem olur", tutar(ay_tutari("F001", ay(2))))
+    ekle("Gelecek ay", "F002", "sonraki ayın sgk primi tahmini", tutar(tahmin("F002", "SGK primi")))
+
+    # --- Gelecek: önümüzdeki / sonraki N ay (bu aydan sonraki N ay) ---
+    for firma, soru, n in [("F001", "önümüzdeki iki ay ne kadar vergi ödeyeceğim", 2),
+                           ("F003", "sonraki 2 ayda toplam ne kadar ödeme yapacağım", 2),
+                           ("F002", "gelecek iki ayın ödemeleri", 2)]:
+        aylar = [ay_tutari(firma, ay(i)) for i in range(1, n + 1)]
+        ekle("Önümüzdeki N ay", firma, soru, tutar(round(sum(aylar), 2)))
+
+    # --- Maaş, fatura, tahsilat (göreli ay) ---
+    ekle("Göreli diğer", "F001", "geçen ay maaşlara ne kadar ödedik", tutar(bordro_net("F001", ay(-1))))
+    ekle("Göreli diğer", "F002", "iki ay önceki maaş toplamı", tutar(bordro_net("F002", ay(-2))))
+    son3 = [ay(-i) for i in (1, 2, 3)]
+    ort = round(sum(bordro_net("F003", d) for d in son3) / 3, 2)
+    ekle("Göreli diğer", "F003", "önümüzdeki ay maaşlara ne kadar ödeyeceğim", tutar(ort))
+    ekle("Göreli diğer", "F001", "önceki ayın faturalarını göster",
+         tutar(round(K.fatura("F001", ay(-1), "Satış"), 2), round(K.fatura("F001", ay(-1), "Alış"), 2)))
+    tah = round(K.q("SELECT COALESCE(SUM(tutar_tl),0) t FROM faturalar WHERE firma_id=? AND tip='Satış' AND "
+                    "odeme_tarihi LIKE ? AND odeme_tarihi<=?", "F002", ay(-1) + "%", B)[0]["t"], 2)
+    ekle("Göreli diğer", "F002", "önceki ay müşterilerden gelen para", tutar(tah))
+    ekle("Göreli diğer", "F001", "gelecek ay kdv son günü ne zaman", icer("28.12.2026"))
+    return S
+
+
 def main():
     p = argparse.ArgumentParser(description="100 soruluk geniş değerlendirme")
     p.add_argument("--id", help="Virgülle ayrılmış soru kimlikleri (ör. S001,S050)")
     p.add_argument("--kategori", help="Yalnızca bu kategori (ör. Alacak)")
     p.add_argument("--bugun", default=None, help="varsayılan 2026-11-23 (sunum setinde 2026-12-02)")
-    p.add_argument("--set", default="ana", choices=["ana", "kor", "kor2", "kor3", "kor4", "kor5", "kor6", "sunum"],
+    p.add_argument("--set", default="ana", choices=["ana", "kor", "kor2", "kor3", "kor4", "kor5", "kor6", "kor7", "sunum"],
                    help="ana: 110 soru; kor: düzeltmede bakılmamış yeni sorular; sunum: 200 soru, demo.db, 2 Aralık")
     a = p.parse_args()
     a.bugun = a.bugun or ("2026-12-02" if a.set == "sunum" else "2026-11-23")
@@ -875,7 +962,7 @@ def main():
         from sunum_soru_seti import sorular_sunum
         liste = sorular_sunum(K, sys.modules[__name__])
     else:
-        liste = {"ana": sorular, "kor": sorular_kor, "kor2": sorular_kor2, "kor3": sorular_kor3, "kor4": sorular_kor4, "kor5": sorular_kor5, "kor6": sorular_kor6}[a.set](K)
+        liste = {"ana": sorular, "kor": sorular_kor, "kor2": sorular_kor2, "kor3": sorular_kor3, "kor4": sorular_kor4, "kor5": sorular_kor5, "kor6": sorular_kor6, "kor7": sorular_kor7}[a.set](K)
     if a.id:
         sec = {x.strip().upper() for x in a.id.split(",")}
         liste = [x for x in liste if x[0] in sec]
@@ -915,7 +1002,7 @@ def main():
         print(f"{kimlik} {'✓' if ok else '✗'} {kat:<12} {firma} {sure:5.1f} sn  {soru}"
               + ("" if ok else f"\n      -> {notu}\n      CEVAP: {cevap[:230].replace(chr(10), ' ')}"))
 
-    cikti = VERI_DIR / {"ana": "yuz_soru_sonuclar.csv", "kor": "kor_soru_sonuclar.csv", "kor2": "kor2_soru_sonuclar.csv", "kor3": "kor3_soru_sonuclar.csv", "kor4": "kor4_soru_sonuclar.csv", "kor5": "kor5_soru_sonuclar.csv", "kor6": "kor6_soru_sonuclar.csv", "sunum": "sunum_soru_sonuclar.csv"}[a.set]
+    cikti = VERI_DIR / {"ana": "yuz_soru_sonuclar.csv", "kor": "kor_soru_sonuclar.csv", "kor2": "kor2_soru_sonuclar.csv", "kor3": "kor3_soru_sonuclar.csv", "kor4": "kor4_soru_sonuclar.csv", "kor5": "kor5_soru_sonuclar.csv", "kor6": "kor6_soru_sonuclar.csv", "kor7": "kor7_soru_sonuclar.csv", "sunum": "sunum_soru_sonuclar.csv"}[a.set]
     with open(cikti, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(satirlar[0]))
         w.writeheader()

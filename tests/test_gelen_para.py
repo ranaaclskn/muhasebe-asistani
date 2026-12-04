@@ -89,3 +89,16 @@ def test_kisa_ay_odemesi_sorusu_belgeye_gitmez(soru, sorgu, ay):
     from app.niyet import kural_duzelt
     n = kural_duzelt(soru, {"niyet": "belge", "sorgu": None, "parametreler": []})
     assert (n["niyet"], n["sorgu"], n["parametreler"][0]) == ("kayit", sorgu, ay)
+
+
+def test_tarihi_gecmis_planli_kayit_adiyla_bulunur():
+    # sunum seti 5 Aralık: "Ofis kirası ne zaman?" kiranın tarihi geçince alakasız başka bir planlı ödemeyle
+    # cevaplanıyordu (tarihi geçmiş kayıtlar eleniyordu). Gelecekte eşleşme yoksa geçmiş kayıt verilir.
+    from app.kayit import planli_eslesen_cevabi, planli_eslesme
+    kira = db.planli_islem_ekle("F001", 1, "Gider", "2026-11-05", 25000, "Ofis kirası (Kasım)", "Ev sahibi")
+    db.planli_islem_ekle("F001", 1, "Gider", "2026-12-20", 36500, "Sunucu ve bulut hizmeti", "Bulut Veri Merkezi")
+    assert planli_eslesme("Ofis kirası ne zaman?", "F001") == [str(kira)]
+    c = planli_eslesen_cevabi("F001", str(kira))["cevap"]
+    assert "05.11.2026" in c and "tarihi geçti" in c and "Sunucu" not in c
+    gelecek = db.planli_islem_ekle("F001", 1, "Gider", "2026-12-05", 25000, "Ofis kirası (Aralık)", "Ev sahibi")
+    assert planli_eslesme("Ofis kirası ne zaman?", "F001") == [str(gelecek)]  # gelecekteki varsa o önce
