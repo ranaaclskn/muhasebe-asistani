@@ -79,6 +79,11 @@ st.markdown("""
 .st-key-uyari_kart, .st-key-takvim_kart, .st-key-dosya_kart, .st-key-saglik_kart {
     background:#fff; border:1px solid var(--line); border-radius:8px; padding:18px 20px; }
 .st-key-asistan_kart, .st-key-dosya_kart { border-top:3px solid var(--brand); }
+/* Üst menü sekmeleri: sekme içerikleri beyaz kart (Genel bakış kendi kartlarını çizer) */
+[class*="st-key-sekme_"] { background:#fff; border:1px solid var(--line); border-radius:8px; padding:18px 20px; }
+.st-key-ana_sekmeler [role="tab"] p { font-size:.88rem; }
+/* Dar ekranda (yan menü açıkken) sekmeler yana kaymak yerine ikinci satıra insin */
+.st-key-ana_sekmeler [role="tablist"] { gap:2px 14px; flex-wrap:wrap; overflow:visible; }
 .st-key-dosya_bandi { background:#fff7df; border:1px solid #f0d58c; border-radius:8px; padding:8px 14px; }
 .st-key-dosya_bandi p { margin:0; color:#5c4a00; font-size:.9rem; }
 .kunye { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; font-size:.88rem; margin:6px 0 4px; }
@@ -99,9 +104,7 @@ st.markdown("""
 /* Asistan (giriş kutusu dahil) ilk ekrana sığsın: sohbet alanının yüksekliği ekran boyuna göre.
    Streamlit sabit yüksekliği kutunun üst katmanına (stLayoutWrapper) flex ile verir; onu eziyoruz. */
 [data-testid="stLayoutWrapper"]:has(> .st-key-sohbet_kutu) {
-    flex:0 0 max(260px, calc(100vh - 440px)) !important; height:max(260px, calc(100vh - 440px)) !important; }
-/* Sekme değişince sayfa kaymasın: sekme içerikleri sabit yükseklikte, taşan kısım kendi içinde kayar */
-.st-key-alt_kart [role="tabpanel"] { height:640px; overflow-y:auto; overflow-x:hidden; }
+    flex:0 0 max(260px, calc(100vh - 600px)) !important; height:max(260px, calc(100vh - 600px)) !important; }
 .st-key-grafik_kart [role="tabpanel"] { height:150px; overflow-y:auto; overflow-x:hidden; }
 .st-key-sohbet_kutu [data-testid="stChatMessage"] { background:#fff; border:1px solid var(--line); border-radius:6px;
                                                     padding:10px 14px; }
@@ -653,19 +656,6 @@ def cari_bolumu(firma_id):
                                 "Yürüyen toplam": st.column_config.TextColumn(alignment="right")})
 
 
-def saglik_karti(firma_id):
-    """Ana sayfa kartı: puan halkası + 5 bileşen. Ayrıntılı göstergeler alttaki 'Finansal sağlık' sekmesinde."""
-    with st.container(key="saglik_kart"):
-        g = gostergeler(firma_id)
-        ton = "yesil" if g["puan"] >= 60 else "kirmizi" if g["puan"] < 40 else ""
-        kart_basligi("Finansal sağlık", f"Son {g['ay_sayisi']} ayın hareketlerinden hesaplanan puan",
-                     f"{g['puan']} / 100 · {g['etiket']}", ton)
-        st.write("")
-        html(saglik_html(g, ozet=True))
-        st.caption("Demo göstergedir, resmî kredi notu değildir. Net marj, büyüme ve nakit dayanıklılığı gibi "
-                   "ayrıntılar alttaki “Finansal sağlık” sekmesinde.")
-
-
 def saglik_bolumu(firma_id):
     g = gostergeler(firma_id)
     html(saglik_html(g))
@@ -813,80 +803,65 @@ def firma_paneli(k, goruntulenen=None):
     pencere = st.session_state.get("pencere") or "Son 3 ay"
     df = aylik_tablo(firma_id, pencere)
 
-    sol, sag = st.columns([1.2, 1], gap="medium")
-    with sol:  # asistan sayfa açılır açılmaz görünür (yüksekliği ekrana göre CSS ile ayarlanır)
-        if salt_okunur:  # muhasebeci firma adına soru sormaz / talep oluşturmaz
-            firma_dosyasi_bolumu(firma_id, firma)
-        else:
-            asistan_bolumu(k, firma_id)
-        # Sol sütun asistandan sonra boş kalıyordu (sağ sütun ~2 kat uzundu): sağlık puanı + yaklaşanlar burada
-        saglik_karti(firma_id)
-        yaklasan_bolumu(firma_id, satirlar, None if salt_okunur else k)
-    with sag:
-        with st.container(key="uyari_kart"):
-            liste_u = uyarilar(firma_id)
-            kart_basligi("Uyarılar", "Dikkat etmeniz gerekenler",
-                         f"{sum(u['seviye'] in ('kritik', 'uyari') for u in liste_u)} önemli" if
-                         any(u["seviye"] in ("kritik", "uyari") for u in liste_u) else "Sorun yok",
-                         "kirmizi" if any(u["seviye"] == "kritik" for u in liste_u) else "yesil")
-            st.write("")
-            html(uyarilar_html(liste_u))
-        c1, c2 = st.columns(2)
-        if bu_ay:
-            kpi(c1, "Bu ay ödenecek", tl(sum(s["tutar_tl"] for s in bu_ay)), f"{len(bu_ay)} ödeme")
-        else:  # ay başı: beyannameler henüz verilmedi, tahakkuk yok -> son 3 dönem ortalamasıyla tahmin
-            tahmin = 0.0
-            for tur in AYLIK_TURLER:
-                gecmis = calistir("donem_gecmisi", firma_id, tur)
-                # her tür ayrı yuvarlanır (asistanın tahmin cevabıyla kuruşu kuruşuna aynı toplam)
-                tahmin += round(sum(s["tutar_tl"] for s in gecmis) / len(gecmis), 2) if gecmis else 0
-            kpi(c1, "Bu ay ödenecek", f"≈ {tl(round(tahmin, 2))}" if tahmin else tl(0),
-                "Tahmini · beyannameler henüz verilmedi" if tahmin else "Bu ay ödeme yok")
-        kpi(c2, "Geciken ödeme", len(geciken),
-            tl(sum(s["tutar_tl"] for s in geciken)) if geciken else "Gecikme yok", "kotu" if geciken else "")
-        c3, c4 = st.columns(2)
-        # En yakın ödeme: vergi/prim son tarihi ya da kullanıcının planlı ödemesi (ay başında vergi kaydı olmaz)
-        adaylar = [(s["son_odeme_tarihi"], s["tur"], s["tutar_tl"]) for s in yaklasan]
-        adaylar += [(p["tarih"], p["aciklama"], p["tutar_tl"]) for p in planli_islemler(firma_id)
-                    if p["yon"] == "Gider" and p["tarih"] >= BUGUN]
-        if adaylar:
-            tarih, ad, tutar = min(adaylar)
-            kpi(c3, "En yakın ödeme", tarih_tr(tarih), f"{ad} · {tl(tutar)}")
-        else:
-            kpi(c3, "En yakın ödeme", "—", "Bekleyen ödeme yok")
-        if not df.empty:
-            net = df["net"].sum()
-            kpi(c4, f"Net durum · {pencere.lower()}", ("+" if net > 0 else "") + kisa_tl(net),
-                "Gelir giderden fazla" if net >= 0 else "Gider gelirden fazla", "iyi" if net >= 0 else "kotu")
+    # Üst menü: her bölüm kendi sekmesinde; "Genel bakış" = özet kartlar + asistan + uyarılar + yaklaşanlar.
+    # (Eskiden grafik ve sağlık kartı ana sayfada, diğer bölümler sayfanın altındaki sekmelerdeydi.)
+    with st.container(key="ana_sekmeler"):
+        (s_genel, s_gg, s_saglik, s_senaryo, s_nakit, s_hareket, s_takvim, s_cari, s_alacak, s_yuk, s_planli,
+         s_talep, s_rapor) = st.tabs([
+            ":material/dashboard: Genel bakış", ":material/bar_chart: Gelir – Gider",
+            ":material/monitor_heart: Sağlık", ":material/tune: Senaryo", ":material/table_chart: Nakit akış",
+            ":material/list_alt: Hareketler", ":material/calendar_month: Takvim", ":material/groups: Cariler",
+            ":material/request_quote: Alacaklar", ":material/receipt_long: Yükümlülükler",
+            ":material/event: Planlı kayıtlar", ":material/outgoing_mail: Talepler",
+            ":material/picture_as_pdf: Rapor"])
+    with s_genel:
+        ozet_kartlari(firma_id, bu_ay, geciken, yaklasan, df, pencere)
+        sol, sag = st.columns([1.25, 1], gap="medium")
+        with sol:  # asistan sayfa açılır açılmaz görünür (yüksekliği ekrana göre CSS ile ayarlanır)
+            if salt_okunur:  # muhasebeci firma adına soru sormaz / talep oluşturmaz
+                firma_dosyasi_bolumu(firma_id, firma)
+            else:
+                asistan_bolumu(k, firma_id)
+        with sag:
+            with st.container(key="uyari_kart"):
+                liste_u = uyarilar(firma_id)
+                kart_basligi("Uyarılar", "Dikkat etmeniz gerekenler",
+                             f"{sum(u['seviye'] in ('kritik', 'uyari') for u in liste_u)} önemli" if
+                             any(u["seviye"] in ("kritik", "uyari") for u in liste_u) else "Sorun yok",
+                             "kirmizi" if any(u["seviye"] == "kritik" for u in liste_u) else "yesil")
+                st.write("")
+                html(uyarilar_html(liste_u))
+            yaklasan_bolumu(firma_id, satirlar, None if salt_okunur else k)
+    with s_gg:
         grafik_bolumu(firma_id, df, pencere)
-
-    st.write("")
-    with st.container(key="alt_kart"):
-        liste = hareketler(firma_id)
-        t0, t2, th, tk, tc, ta, ts, tn, tr, t1, t3 = st.tabs([
-            ":material/table_chart: Nakit akış", ":material/event: Planlı kayıtlar", ":material/list_alt: Hareketler",
-            ":material/calendar_month: Ödeme takvimi", ":material/groups: Cari hesaplar",
-            ":material/request_quote: Alacaklar",
-            ":material/monitor_heart: Finansal sağlık", ":material/tune: Senaryo",
-            ":material/picture_as_pdf: Aylık rapor",
-            ":material/receipt_long: Yükümlülükler", ":material/outgoing_mail: Talepler"])
-        with t0:
-            nakit_bolumu(g, liste)
-        with th:
-            hareket_bolumu(g, liste)
-        with tk:
-            takvim_bolumu([firma_id], "firma_takvim")
-        with tc:
-            cari_bolumu(firma_id)
-        with ta:
-            alacak_bolumu(firma_id)
-        with ts:
+    with s_saglik:
+        with st.container(key="sekme_saglik"):
+            kart_basligi("Finansal sağlık", "Puan, bileşenleri ve ayrıntılı göstergeler")
+            st.write("")
             saglik_bolumu(firma_id)
-        with tn:
+    with s_senaryo:
+        with st.container(key="sekme_senaryo"):
+            kart_basligi("Senaryo", "“Satışlar düşerse ne olur?” — varsayımları değiştirip birikmiş nakdi görün")
+            st.write("")
             senaryo_bolumu(firma_id)
-        with tr:
-            rapor_bolumu(firma_id)
-        with t1:
+    liste = hareketler(firma_id)
+    with s_nakit:
+        with st.container(key="sekme_nakit"):
+            nakit_bolumu(g, liste)
+    with s_hareket:
+        with st.container(key="sekme_hareket"):
+            hareket_bolumu(g, liste)
+    with s_takvim:
+        with st.container(key="sekme_takvim"):
+            takvim_bolumu([firma_id], "firma_takvim")
+    with s_cari:
+        with st.container(key="sekme_cari"):
+            cari_bolumu(firma_id)
+    with s_alacak:
+        with st.container(key="sekme_alacak"):
+            alacak_bolumu(firma_id)
+    with s_yuk:
+        with st.container(key="sekme_yukumluluk"):
             html('<div class="bolum-etiket">Ödenmemiş vergi ve prim borçlarının yaşlandırması</div>')
             html(yaslandirma_html(yaslandirma(firma_id)))
             df_y = pd.DataFrame([{"Tür": s["tur"], "Dönem": donem_tr(s["donem"]), "Tutar": tl(s["tutar_tl"]),
@@ -897,9 +872,11 @@ def firma_paneli(k, goruntulenen=None):
             st.dataframe(df_y.style.map(lambda d: renk.get(d, ""), subset=["Durum"]),
                          hide_index=True, width="stretch", height=380)
             csv_indir(df_y, "yukumlulukler.csv")
-        with t2:
+    with s_planli:
+        with st.container(key="sekme_planli"):
             planli_bolumu(k, firma_id, salt_okunur)
-        with t3:
+    with s_talep:
+        with st.container(key="sekme_talep"):
             talepler = firma_talepleri(firma_id)
             if talepler:
                 st.dataframe(pd.DataFrame(talepler).rename(columns={
@@ -907,8 +884,43 @@ def firma_paneli(k, goruntulenen=None):
                     hide_index=True, width="stretch")
             else:
                 st.caption("Henüz talebiniz yok.")
+    with s_rapor:
+        with st.container(key="sekme_rapor"):
+            rapor_bolumu(firma_id)
     html('<div class="alt-not">Demo prototip · Tüm firmalar ve rakamlar kurgusaldır · '
          'Veriler bu bilgisayarda işlenir</div>')
+
+
+def ozet_kartlari(firma_id, bu_ay, geciken, yaklasan, df, pencere):
+    """Genel bakışın üstündeki 4 özet kart (tam genişlik, tek satır)."""
+    c1, c2, c3, c4 = st.columns(4)
+    if bu_ay:
+        kpi(c1, "Bu ay ödenecek", tl(sum(s["tutar_tl"] for s in bu_ay)), f"{len(bu_ay)} ödeme")
+    else:  # ay başı: beyannameler henüz verilmedi, tahakkuk yok -> son 3 dönem ortalamasıyla tahmin
+        tahmin = 0.0
+        for tur in AYLIK_TURLER:
+            gecmis = calistir("donem_gecmisi", firma_id, tur)
+            # her tür ayrı yuvarlanır (asistanın tahmin cevabıyla kuruşu kuruşuna aynı toplam)
+            tahmin += round(sum(s["tutar_tl"] for s in gecmis) / len(gecmis), 2) if gecmis else 0
+        kpi(c1, "Bu ay ödenecek", f"≈ {tl(round(tahmin, 2))}" if tahmin else tl(0),
+            "Tahmini · beyannameler henüz verilmedi" if tahmin else "Bu ay ödeme yok")
+    kpi(c2, "Geciken ödeme", len(geciken),
+        tl(sum(s["tutar_tl"] for s in geciken)) if geciken else "Gecikme yok", "kotu" if geciken else "")
+    # En yakın ödeme: vergi/prim son tarihi ya da kullanıcının planlı ödemesi (ay başında vergi kaydı olmaz)
+    adaylar = [(s["son_odeme_tarihi"], s["tur"], s["tutar_tl"]) for s in yaklasan]
+    adaylar += [(p["tarih"], p["aciklama"], p["tutar_tl"]) for p in planli_islemler(firma_id)
+                if p["yon"] == "Gider" and p["tarih"] >= BUGUN]
+    if adaylar:
+        tarih, ad, tutar = min(adaylar)
+        kpi(c3, "En yakın ödeme", tarih_tr(tarih), f"{ad} · {tl(tutar)}")
+    else:
+        kpi(c3, "En yakın ödeme", "—", "Bekleyen ödeme yok")
+    if not df.empty:
+        net = df["net"].sum()
+        kpi(c4, f"Net durum · {pencere.lower()}", ("+" if net > 0 else "") + kisa_tl(net),
+            "Gelir giderden fazla" if net >= 0 else "Gider gelirden fazla", "iyi" if net >= 0 else "kotu")
+    else:
+        kpi(c4, f"Net durum · {pencere.lower()}", "—", "Bu dönem kayıt yok")
 
 
 # ---------- 3) MUHASEBECİ PANELİ ----------
