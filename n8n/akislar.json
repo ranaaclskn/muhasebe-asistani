@@ -30,7 +30,7 @@
       },
       {
         "parameters": {
-          "fromEmail": "Muhasebe Asistanı <asistan@demo.local>",
+          "fromEmail": "Paynora <asistan@demo.local>",
           "toEmail": "={{ $json.body.eposta }}",
           "subject": "={{ $json.body.konu }}",
           "emailFormat": "text",
@@ -107,7 +107,7 @@
       },
       {
         "parameters": {
-          "fromEmail": "Muhasebe Asistanı <asistan@demo.local>",
+          "fromEmail": "Paynora <asistan@demo.local>",
           "toEmail": "={{ $json.body.eposta }}",
           "subject": "={{ $json.body.konu }}",
           "emailFormat": "text",
@@ -183,7 +183,7 @@
       },
       {
         "parameters": {
-          "fromEmail": "Muhasebe Asistanı <asistan@demo.local>",
+          "fromEmail": "Paynora <asistan@demo.local>",
           "toEmail": "={{ $json.body.eposta }}",
           "subject": "={{ $json.body.konu }}",
           "emailFormat": "text",
