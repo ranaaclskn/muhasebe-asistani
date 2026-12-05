@@ -322,7 +322,7 @@ Senaryo günü **11 Kasım 2026**'dır: testler bu günde çalışır; arayüz i
 **Birim testleri (model gerekmez, birkaç saniye):**
 
 ```bash
-python -m pytest -q            # 481 test: niyet kuralları, kayıt cevapları, onay/token, e-posta köprüsü, nakit akış tablosu, analizler, aylık PDF raporu, muhasebeci görünümü, zamanlayıcı, güvenlik, ölçüm kuralları, alacak takibi, değerlendirme hataları, planlı kayıtlar, sohbet akışı, göreli zaman ifadeleri, ayda gelen para
+python -m pytest -q            # 485 test: niyet kuralları, kayıt cevapları, onay/token, e-posta köprüsü, nakit akış tablosu, analizler, aylık PDF raporu, muhasebeci görünümü, zamanlayıcı, güvenlik, ölçüm kuralları, alacak takibi, değerlendirme hataları, planlı kayıtlar, sohbet akışı, göreli zaman ifadeleri, ayda gelen para
 ```
 
 Testler gerçek veritabanının **geçici bir kopyasında** çalışır; arayüzden eklediğiniz kayıtlar değişmez ve testleri etkilemez.
@@ -372,7 +372,7 @@ Puanlama kuralları `app/olcum.py`'dedir (atölye `d6_04_eval.py` karşılığı
 |---|---|
 | Niyet sınıflandırma (test seti T01–T15) | 15/15 |
 | Kayıt cevapları (T01–T05, T12, T13 + kullanıcı testlerinden 8 ek soru) | 15/15 |
-| Birim testleri (`pytest`) | 481/481 |
+| Birim testleri (`pytest`) | 485/485 |
 | **Sunum seti** (`09_yuz_soru.py --set sunum`, 2 Aralık verisi) | İlk ölçüm 186/222 (%84, 24.11.2026) → son ölçüm **222/222** (05.12.2026) |
 | **Sunum seti, bugünün tarihiyle** (`--set sunum --bugun 2026-12-05`) | **222/222** (05.12.2026; gecikme günleri ve sıradaki ödeme ölçüm gününden hesaplanır) |
 | **Geniş değerlendirme** (`scripts/09_yuz_soru.py`, 05.12.2026) | **340/340** son kodla (ana 110/110, kör setler 230/230) · kör setlerde **ilk** ölçüm (asistanın hiç görmediği sorular): %84, %81, %93, %83, %79, %85, **%33** (kör 7: göreli zaman — "önceki ay", "iki ay sonra", "önümüzdeki iki ay"; düzeltmeden sonra 27/27) |
@@ -497,7 +497,7 @@ muhasebe-asistani/
 - [x] Güvenlik: girişte deneme sınırı, n8n webhook'larında paylaşılan anahtar
 - [x] Alacak takibi: vade ve tahsil tarihi, açık alacaklar, yaşlandırma, ortalama tahsil süresi; nakit akışı tahsil gününe göre
 - [x] Geniş değerlendirme (279 soru, 5 kör set) ve bulunan hataların düzeltilmesi; anlaşılamayan ödeme sorusunda güvenlik ağı
-- [x] pytest birim testleri (481 test)
+- [x] pytest birim testleri (485 test)
 - [x] Sunum hazırlığı: ayrı demo veritabanı (2 Aralık senaryosu), sıfırlama betiği, sabit tarih, 222 soruluk sunum seti
 - [x] Arayüz: finansal sağlık kartı, sabit hazır sorular, her yerden planlı kayıt ekleme penceresi
 - [x] n8n: onaylanan talep için e-posta (belge ekli), yaklaşan/geciken ödemeler için hatırlatma

@@ -102,3 +102,22 @@ def test_tarihi_gecmis_planli_kayit_adiyla_bulunur():
     assert "05.11.2026" in c and "tarihi geçti" in c and "Sunucu" not in c
     gelecek = db.planli_islem_ekle("F001", 1, "Gider", "2026-12-05", 25000, "Ofis kirası (Aralık)", "Ev sahibi")
     assert planli_eslesme("Ofis kirası ne zaman?", "F001") == [str(gelecek)]  # gelecekteki varsa o önce
+
+
+def test_ayin_beklenen_tahsilati_faturalari_da_sayar():
+    # kullanıcı (5 Aralık): "ocak ayında gelecek olan tahsilat nedir" -> ay gözetilmeden TÜM açık faturalar veriliyordu
+    from app.alacak import acik_alacaklar
+    from app.kayit import cevapla_kayit
+    db.planli_islem_ekle("F001", 1, "Gelir", "2026-12-20", 30000, "Ek sipariş", "Kent Market")
+    acik = acik_alacaklar("F001")
+    ay = "2026-12"
+    beklenen = [a for a in acik if a["vade"][:7] == ay and a["gecikme_gun"] <= 0]
+    r = cevapla_kayit("aralıkta ne kadar tahsilat bekliyorum", "F001",
+                      {"niyet": "kayit", "sorgu": "beklenen_tahsilatlar", "parametreler": [ay]})
+    toplam = round(sum(a["tutar"] for a in beklenen) + 30000, 2)
+    assert tl(toplam) in r["cevap"] and "30.000,00 TL" in r["cevap"]
+    for a in beklenen:
+        assert a["id"] in r["cevap"]
+    for a in acik:  # başka ayın vadesi listede yok
+        if a["vade"][:7] != ay and a["gecikme_gun"] <= 0:
+            assert a["id"] not in r["cevap"]

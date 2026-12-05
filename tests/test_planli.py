@@ -89,4 +89,5 @@ def test_cevap_bicimi(ornek_kayitlar):
     c = cevapla_kayit("x", "F001", {"sorgu": "nakit_plani", "parametreler": ["2026-12"]})["cevap"]
     assert "Beklenen giriş: 45.000,00 TL" in c and "Planlı çıkış: 27.500,50 TL" in c and "Net: +17.499,50 TL" in c
     c = cevapla_kayit("x", "F001", {"sorgu": "beklenen_tahsilatlar", "parametreler": ["2027-01"]})["cevap"]
-    assert "eklediğiniz beklenen tahsilat yok" in c  # boş sonuç da anlamlı cevap
+    # boş sonuç da anlamlı cevap; ay sorulunca o ay vadesi gelen faturalar da söylenir (5 Aralık'tan beri)
+    assert "eklediğiniz planlı tahsilat yok" in c or "vadesi gelen tahsil edilmemiş satış faturası ya da" in c

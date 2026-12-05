@@ -574,6 +574,33 @@ def gun_icinde_cevabi(firma_id, bas, bit, etiket):
             "satirlar": yuk + plan, "yontem": "sablon"}
 
 
+def donem_henuz_yok_cevabi(firma_id, tur, donem):
+    """'Kasım SGK primi ne kadar?' (5 Aralık): Kasım dönemi henüz oluşmadı (bildirge Aralık'ta verilir). Önceden
+    "kayıtlarınızda yok, muhasebecinize iletebilirim" deniyordu. Şimdi: dönem henüz yok + yasal son gün + son 3 dönemin
+    ortalamasıyla tahmin + o AY içinde ödenen aynı tür (kullanıcı çoğu zaman "kasımda ödediğim SGK"yı kastediyor).
+    Yalnızca en son kayıtlı dönemden SONRAKİ dönemler için; eski ve gerçekten kayıtta olmayan dönemde (ör. 2025 Mart)
+    None döner ve çekimser cevap verilir (tahmin yürütülmez)."""
+    from app.niyet import _ay_ekle
+    from app.takvim import yasal_son_tarih
+    gecmis = calistir("donem_gecmisi", firma_id, tur)
+    if not gecmis or donem <= gecmis[0]["donem"]:
+        return None
+    odeme_ayi = _ay_ekle(donem, 1)
+    son = yasal_son_tarih(tur, odeme_ayi)
+    tahmin = round(sum(g["tutar_tl"] for g in gecmis) / len(gecmis), 2)
+    metin = (f"{donem_tr(donem)} dönemi {tur} henüz kayıtlarınızda yok: bu dönemin beyannamesi {donem_tr(odeme_ayi)} "
+             f"ayında verilir" + (f", son ödeme günü **{tarih_tr(son)}**" if son else "") + ". "
+             f"Son {len(gecmis)} döneme göre tahmini tutar **{tl(tahmin)}**.")
+    kaynaklar = [g["id"] for g in gecmis]
+    odenen = calistir("odenenler", firma_id, donem, tur)
+    if odenen:
+        metin += (f"\n\n{donem_tr(donem)} ayında ödenen {tur}:\n" + "\n".join(
+            f"- {donem_tr(s['donem'])} dönemi: **{tl(s['tutar_tl'])}**, {tarih_tr(s['odeme_tarihi'])} tarihinde ödendi"
+            for s in odenen))
+        kaynaklar = [s["id"] for s in odenen] + kaynaklar
+    return {"cevap": metin, "kaynaklar": kaynaklar, "satirlar": odenen, "yontem": "donem_yok"}
+
+
 def gelecek_aylar_cevabi(firma_id, bas, bit, tur=None):
     """'Önümüzdeki iki ay ne kadar vergi ödeyeceğim?' -> bu aydan sonraki aylar, ay ay: o ay son tarihli kayıt
     varsa kayıt, yoksa son 3 dönemin ortalamasıyla tahmin (tahmin_cevabi ile aynı yöntem); sonunda toplam."""
@@ -664,11 +691,45 @@ def tahsilat_cevabi(firma_id, ay, belirsiz=""):
     return {"cevap": cevap, "kaynaklar": kaynaklar, "satirlar": gelen, "yontem": "tahsilat"}
 
 
+def ayin_beklenen_tahsilati(firma_id, ay, sonuc):
+    """'Ocak ayında gelecek olan tahsilat nedir?' -> o AY için beklenen para: vadesi o ayda olan tahsil edilmemiş satış
+    faturaları + eklenen planlı tahsilatlar + toplam; vadesi geçmiş (hâlâ gelmemiş) faturalar ayrı not.
+    Önceden ay gözetilmeden TÜM açık faturaların toplamı veriliyordu (kullanıcı, 5 Aralık)."""
+    from app.alacak import acik_alacaklar
+    acik = acik_alacaklar(firma_id)
+    # vadesi bu ayda ve henüz geçmemiş; vadesi geçmiş olanlar aşağıdaki notta (iki kez sayılmasın)
+    faturalar = sorted((a for a in acik if a["vade"][:7] == ay and a["gecikme_gun"] <= 0), key=lambda a: a["vade"])
+    planli = sonuc.get("satirlar") or []
+    toplam = round(sum(a["tutar"] for a in faturalar) + sum(p["tutar_tl"] for p in planli), 2)
+    ad = donem_tr(ay)
+    if not faturalar and not planli:
+        metin = f"{ad} içinde vadesi gelen tahsil edilmemiş satış faturası ya da eklediğiniz planlı tahsilat yok."
+    else:
+        metin = f"{ad} içinde beklenen tahsilatlar:"
+        if faturalar:
+            metin += "\n\n**Vadesi bu ayda olan satış faturaları (henüz tahsil edilmedi):**\n" + "\n".join(
+                f"- {tarih_tr(a['vade'])} · {a['musteri']}: {tl(a['tutar'])} ({a['id']})" for a in faturalar)
+        metin += ("\n\n**Eklediğiniz planlı tahsilatlar:**\n" + "\n".join(satir_metni(p) for p in planli)
+                  if planli else "\n\nBu ay için eklediğiniz planlı tahsilat yok.")
+        if faturalar and planli:  # ara toplamlar: "planlı tahsilatlarım ne kadar" sorusu da cevaplansın
+            metin += (f"\n\nFaturalardan {tl(round(sum(a['tutar'] for a in faturalar), 2))} · planlı tahsilatlardan "
+                      f"{tl(round(sum(p['tutar_tl'] for p in planli), 2))}")
+        metin += f"\n\n**Toplam beklenen: {tl(toplam)}**"
+    gecmis = [a for a in acik if a["gecikme_gun"] > 0]
+    if gecmis:
+        metin += (f"\n\nAyrıca vadesi geçmiş, henüz tahsil edilmemiş **{len(gecmis)} fatura** var: "
+                  f"**{tl(round(sum(a['tutar'] for a in gecmis), 2))}** (ayrıntı: **Alacaklar** sekmesi).")
+    kaynaklar = [a["id"] for a in faturalar] + [f"plan#{p['id']}" for p in planli]
+    return {**sonuc, "cevap": metin, "kaynaklar": kaynaklar}
+
+
 def cevapla_kayit(soru, firma_id, niyet):
     """Kayıt sorusunu cevapla (asıl iş _cevapla_kayit'te). Beklenen tahsilat sorusunda kullanıcının elle eklediği
     planlı tahsilatların yanında TAHSİL EDİLMEMİŞ SATIŞ FATURALARI da söylenir: yalnız planlıyı söylemek, faturadan
     bekleyen asıl alacağı gizleyip yanıltıyordu (değerlendirmede bulundu)."""
     sonuc = _cevapla_kayit(soru, firma_id, niyet)
+    if niyet.get("sorgu") == "beklenen_tahsilatlar" and niyet.get("parametreler"):
+        return ayin_beklenen_tahsilati(firma_id, niyet["parametreler"][0], sonuc)
     if niyet.get("sorgu") == "beklenen_tahsilatlar":
         from app.alacak import ozet
         o = ozet(firma_id)
@@ -713,6 +774,11 @@ def _cevapla_kayit(soru, firma_id, niyet):
         return bordro_cevabi(soru, firma_id) or {"cevap": CEKIMSER, "kaynaklar": [], "satirlar": [],
                                                   "yontem": "cekimser"}
     satirlar = calistir(sorgu, firma_id, *parametreler)
+    # Henüz oluşmamış dönem ('kasım sgk primi ne kadar', 5 Aralık): "kayıtlarınızda yok" yerine son gün + tahmin
+    if not satirlar and sorgu == "durum" and len(parametreler) >= 2 and parametreler[0] in AYLIK_TURLER:
+        r = donem_henuz_yok_cevabi(firma_id, *parametreler[:2])
+        if r:
+            return r
     ek_not = ""
     if sorgu in ("yaklasanlar", "en_yakin"):  # kullanıcının planlı ÖDEMELERİ de sıradaki ödemelerdir
         satirlar, ek_not = _yaklasanlara_planli_ekle(firma_id, satirlar, sorgu, parametreler)

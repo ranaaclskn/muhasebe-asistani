@@ -844,9 +844,14 @@ def goreli_odeme_niyeti(soru):
     """Göreli zamanlı VERGİ/PRİM ÖDEME sorusu -> niyet (modele gitmez), değilse None.
     geçmiş ay -> odenenler, bu/gelecek ay -> ay_odemeleri (kayıt yoksa tahmin), geçmiş aralık -> odeme_araligi,
     gelecek aralık -> gelecek_aylar. "Önceki ayın KDV'si ne kadar" dönem sorusudur -> durum.
-    Maaş, fatura, tahsilat, planlı kayıt, gecikme, son tarih soruları kendi yollarında kalır."""
+    Maaş, fatura, tahsilat, planlı kayıt, gecikme, son tarih soruları kendi yollarında kalır.
+    Ay ADI lokatif ekliyse ("kasım ayında", "kasımda") o da ÖDEME AYIDIR (dönem değil): "kasım ayında sgk ödemesi ne
+    kadardı" model tarafından Kasım DÖNEMİ sanılıp "kayıtlarınızda yok" deniyordu (kullanıcı, 5 Aralık)."""
     s = soru.replace("İ", "i").replace("I", "ı").lower()
     g = goreli_zaman(s)
+    if not g:
+        lokatif = _lokatif_ay(s)
+        g = ("ay", lokatif) if lokatif else None
     if not g or not re.search(r"öde|vergi|prim|kdv|sgk|muhtasar|devlet|yatır", s) or re.search(_GORELI_DISI, s):
         return None
     tur, bu = _tek_acik_tur(s), BUGUN[:7]

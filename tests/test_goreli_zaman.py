@@ -91,3 +91,33 @@ def test_onumuzdeki_iki_ay_tahmin_ve_toplam():
     ay = round(sum(ort(t) for t in ("KDV", "Muhtasar", "SGK primi")), 2)
     c = gelecek_aylar_cevabi("F001", "2026-12", "2027-01")["cevap"]
     assert "Aralık 2026" in c and "Ocak 2027" in c and tl(ay) in c and tl(round(2 * ay, 2)) in c
+
+
+# --- Kullanıcı (5 Aralık): "kasım ayında sgk ödemesi ne kadardı" -> "kayıtlarınızda yok, muhasebecinize ileteyim" ---
+def test_lokatif_ay_odeme_ayidir():
+    # "ekim ayında / ekimde" = ödeme AYI (dönem değil); model Ekim DÖNEMİ sanıyordu
+    n = goreli_odeme_niyeti("ekim ayında sgk ödemesi ne kadardı")
+    assert (n["sorgu"], n["parametreler"]) == ("odenenler", ["2026-10", "SGK primi"])
+    n = goreli_odeme_niyeti("aralık ayında sgk ne kadar ödeyeceğim")
+    assert (n["sorgu"], n["parametreler"]) == ("ay_odemeleri", ["2026-12", "SGK primi"])
+    s = akis.sor("ekim ayında sgk ödemesi ne kadardı", "F001")
+    tutar = sql("SELECT tutar_tl FROM yukumlulukler WHERE firma_id='F001' AND tur='SGK primi' "
+                "AND odeme_tarihi LIKE '2026-10%'")[0][0]
+    assert tl(tutar) in s["cevap"]
+
+
+def test_henuz_olusmamis_donem_son_gun_ve_tahmin():
+    from app.kayit import cevapla_kayit
+    r = cevapla_kayit("kasım sgk primi ne kadar", "F001",
+                      {"niyet": "kayit", "sorgu": "durum", "parametreler": ["SGK primi", "2026-11"]})
+    rows = sql("SELECT tutar_tl FROM yukumlulukler WHERE firma_id='F001' AND tur='SGK primi' ORDER BY donem DESC LIMIT 3")
+    tahmin = round(sum(x[0] for x in rows) / len(rows), 2)
+    assert "henüz kayıtlarınızda yok" in r["cevap"] and "31.12.2026" in r["cevap"] and tl(tahmin) in r["cevap"]
+    assert "muhasebecinize" not in r["cevap"]
+
+
+def test_eski_kayitsiz_donemde_tahmin_yurutulmez():
+    from app.kayit import CEKIMSER, cevapla_kayit
+    r = cevapla_kayit("2025 mart kdv'm ne kadardı", "F001",
+                      {"niyet": "kayit", "sorgu": "durum", "parametreler": ["KDV", "2025-03"]})
+    assert r["cevap"] == CEKIMSER
