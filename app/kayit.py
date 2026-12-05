@@ -574,6 +574,49 @@ def gun_icinde_cevabi(firma_id, bas, bit, etiket):
             "satirlar": yuk + plan, "yontem": "sablon"}
 
 
+def gelecek_aylar_cevabi(firma_id, bas, bit, tur=None):
+    """'Önümüzdeki iki ay ne kadar vergi ödeyeceğim?' -> bu aydan sonraki aylar, ay ay: o ay son tarihli kayıt
+    varsa kayıt, yoksa son 3 dönemin ortalamasıyla tahmin (tahmin_cevabi ile aynı yöntem); sonunda toplam."""
+    from app.niyet import _ay_ekle
+    aylar, ay = [], bas
+    while ay <= bit:
+        aylar.append(ay)
+        ay = _ay_ekle(ay, 1)
+    satirlar, kaynaklar, genel, tahmin_var = [], [], 0.0, False
+    for ay in aylar:
+        parca, toplam = [], 0.0
+        for t in ([tur] if tur else AYLIK_TURLER):
+            kayitli = calistir("ay_odemeleri", firma_id, ay, t)
+            if kayitli:
+                deger = round(sum(s["tutar_tl"] for s in kayitli), 2)
+                parca.append(f"{t} {tl(deger)} (kayıtta)")
+                kaynaklar += [s["id"] for s in kayitli]
+            else:
+                gecmis = calistir("donem_gecmisi", firma_id, t)
+                if not gecmis:
+                    continue
+                deger = round(sum(g["tutar_tl"] for g in gecmis) / len(gecmis), 2)
+                parca.append(f"{t} ≈ {tl(deger)}")
+                tahmin_var = True
+            toplam += deger
+        if not tur:  # geçici vergi gibi aylık olmayan kayıtlı ödemeler de o ayın içinde
+            for s in calistir("ay_odemeleri", firma_id, ay):
+                if s["tur"] not in AYLIK_TURLER:
+                    parca.append(f"{s['tur']} {tl(s['tutar_tl'])} (kayıtta)")
+                    kaynaklar.append(s["id"])
+                    toplam += s["tutar_tl"]
+        toplam = round(toplam, 2)
+        genel += toplam
+        satirlar.append(f"- **{donem_tr(ay)}**: {'yaklaşık ' if tahmin_var else ''}**{tl(toplam)}** — " + " · ".join(parca))
+    ne = f"{tur} " if tur else "vergi ve prim "
+    metin = (f"Önümüzdeki {len(aylar)} ay ({donem_tr(aylar[0])} – {donem_tr(aylar[-1])}) {ne}ödemeleri:\n\n"
+             + "\n".join(satirlar) + f"\n\n**Toplam: {'yaklaşık ' if tahmin_var else ''}{tl(round(genel, 2))}**")
+    if tahmin_var:
+        metin += ("\n\n_“≈” olanlar tahmindir (son 3 dönemin ortalaması); kesin tutar beyanname verilip tahakkuk "
+                  "oluşunca belli olur._")
+    return {"cevap": metin, "kaynaklar": kaynaklar, "satirlar": [], "yontem": "tahmin"}
+
+
 def tahsilat_cevabi(firma_id, ay, belirsiz=""):
     """'Kasım ayında gelen toplam ödeme', 'ekimde müşterilerden ne kadar para geldi', 'geçen ay kasaya giren para':
     o ayda GERÇEKTEN tahsil edilen satış faturaları (tahsil günü o ayda ve bugünden önce). İçinde bulunulan ya da
@@ -642,6 +685,8 @@ def _cevapla_kayit(soru, firma_id, niyet):
     sorgu, parametreler = niyet["sorgu"], niyet["parametreler"]
     if sorgu == "tahmin":  # SQL sorgusu değil: geçmiş kayıtlardan Python hesaplar
         return tahmin_cevabi(firma_id, *parametreler)
+    if sorgu == "gelecek_aylar":  # önümüzdeki N ay: ay ay kayıt ya da tahmin + toplam
+        return gelecek_aylar_cevabi(firma_id, *parametreler)
     if sorgu == "tahsilat_ay":  # bir ayda GELEN para (gerçekleşen tahsilat): Python hesaplar
         return tahsilat_cevabi(firma_id, *parametreler)
     if sorgu == "gun_icinde":  # 'bu hafta / önümüzdeki 7 gün' -> aralık KODLA (niyet.gun_araligi)

@@ -66,6 +66,7 @@ Adındaki *pay* ödeme takibine işaret eder; Paynora **ödeme ya da para transf
 | "Gecikme zammı oranı nedir?" / "Nasıl hesaplanır?" | Resmî oran (aylık %3,7; 6183 s. Kanun md. 51, 13.11.2025'ten beri), günlük oran ve örnek hesap | Resmî oran (`.env`) |
 | "Kasım ayında gelen toplam ödeme ne kadar?" / "Ekimde müşterilerden ne kadar para geldi?" / "Geçen ay kasaya giren para" | O ayda **gerçekten tahsil edilen** satış faturaları, müşteri müşteri; içinde bulunulan ayda henüz gelmemiş beklenen tahsilatlar ayrıca söylenir. "Alış faturası geldi", "vadesi gelen vergi" gibi ödeme soruları buraya girmez | SQLite (`faturalar`, `planli_islemler`) |
 | "Seneye 5 Aralık'ta 500.000 TL ödeyeceğim, kaydet" | Tarihi ("seneye", "gelecek yıl", "yarın" dahil), tutarı ve yönü **kod** çıkarır, özet gösterilir. Onay sorusuna "hayır, 05.01.2028 olsun" gibi yeni bir tarih ya da tutar yazılırsa kayıt iptal edilmez; özet güncellenip yeniden onay sorulur | SQLite (`planli_islemler`) |
+| "Önceki ay ne ödedim?" / "İki ay önce ne kadar KDV ödedim?" / "Önceki beş ayda toplam?" / "İki ay sonra ne kadar öderim?" / "Önümüzdeki iki ay ne kadar vergi ödeyeceğim?" | Göreli zamanı **kod** çözer (son N ay = bu aydan önceki N tam ay; önümüzdeki N ay = bu aydan sonraki N ay): geçmiş ay ve aralıklarda ödenenler, gelecekte ay ay ödenecekler (beyanname yoksa son 3 dönem ortalamasıyla tahmin) ve toplam | SQLite + tahmin |
 | "Bu proje ne işe yarıyor?" / "Neler yapabilirsin?" / "Merhaba" | Paynora kendini tanıtır: neler sorulabileceğini, neler yaptırılabileceğini ve neleri yapmadığını örneklerle anlatır (modele gitmez) | Sabit tanıtım metni |
 
 **Arayüz (Streamlit):** lacivert–turkuaz kurumsal tema (üst bar ve kartlarda renk geçişi, yuvarlak köşeli gölgeli kartlar, emoji yerine ikonlar; tema `.streamlit/config.toml` ve `ui/streamlit_app.py` içindeki CSS'te). Paynora amblemi `ui/amblem.py`'de çizilir (turkuaz yansımalı lacivert kare, beyaz **P**, göbeğinde yükselen üç çubuk); `python -m ui.amblem` ile `ui/paynora_amblem.svg` ve tarayıcı sekmesi simgesi `ui/paynora_amblem.png` yeniden üretilir.
@@ -321,7 +322,7 @@ Senaryo günü **11 Kasım 2026**'dır: testler bu günde çalışır; arayüz i
 **Birim testleri (model gerekmez, birkaç saniye):**
 
 ```bash
-python -m pytest -q            # 449 test: niyet kuralları, kayıt cevapları, onay/token, e-posta köprüsü, nakit akış tablosu, analizler, aylık PDF raporu, muhasebeci görünümü, zamanlayıcı, güvenlik, ölçüm kuralları, alacak takibi, değerlendirme hataları, planlı kayıtlar, sohbet akışı
+python -m pytest -q            # 481 test: niyet kuralları, kayıt cevapları, onay/token, e-posta köprüsü, nakit akış tablosu, analizler, aylık PDF raporu, muhasebeci görünümü, zamanlayıcı, güvenlik, ölçüm kuralları, alacak takibi, değerlendirme hataları, planlı kayıtlar, sohbet akışı, göreli zaman ifadeleri, ayda gelen para
 ```
 
 Testler gerçek veritabanının **geçici bir kopyasında** çalışır; arayüzden eklediğiniz kayıtlar değişmez ve testleri etkilemez.
@@ -337,14 +338,14 @@ python -m app.akis     # uçtan uca LangGraph akışı + talep + log
 python scripts/soru_dene.py   # etkileşimli: her sorunun hangi yoldan geçtiğini gösterir
 ```
 
-**Geniş değerlendirme (279 soru):** bir firma yetkilisinin aklına ilk gelebilecek sorular, farklı söyleyişlerle (yazım hatası ve Türkçe karaktersiz yazım dahil): ödeme durumu, bu ay/geçen ay, gecikme ve gecikme zammı, yaklaşan ödemeler, yıllık toplamlar, çalışan/bordro, fatura, alacak, planlı kayıtlar, beyanname, vergi takvimi, analizler, talepler, güvenlik ve kapsam dışı. Doğru cevaplar **asistandan bağımsız** hesaplanır (ham SQL ve beyanname dosyaları); her cevapta başka firma verisi sızıntısı da aranır. Ana set (110 soru) ve beş **kör set** vardır: her kör set, bir önceki turun hataları düzeltildikten sonra sonuçlara bakılmadan yazıldı, böylece asistanın hiç görmediği sorulardaki gerçek başarı ölçülür.
+**Geniş değerlendirme (340 soru):** bir firma yetkilisinin aklına ilk gelebilecek sorular, farklı söyleyişlerle (yazım hatası ve Türkçe karaktersiz yazım dahil): ödeme durumu, bu ay/geçen ay, gecikme ve gecikme zammı, yaklaşan ödemeler, yıllık toplamlar, çalışan/bordro, fatura, alacak, planlı kayıtlar, beyanname, vergi takvimi, analizler, talepler, güvenlik ve kapsam dışı. Doğru cevaplar **asistandan bağımsız** hesaplanır (ham SQL ve beyanname dosyaları); her cevapta başka firma verisi sızıntısı da aranır. Ana set (110 soru) ve yedi **kör set** (230 soru) vardır: her kör set, bir önceki turun hataları düzeltildikten sonra sonuçlara bakılmadan yazıldı, böylece asistanın hiç görmediği sorulardaki gerçek başarı ölçülür.
 
 ```bash
 python scripts/09_yuz_soru.py                 # ana set: 110 soru -> data/yuz_soru_sonuclar.csv
 ```
 
 ```bash
-python scripts/09_yuz_soru.py --set kor5      # kör setler: kor, kor2, kor3, kor4, kor5
+python scripts/09_yuz_soru.py --set kor7      # kör setler: kor, kor2 … kor7 (kor7: göreli zaman ifadeleri)
 ```
 
 **Sunum seti (222 soru):** sunum veritabanında ve 2 Aralık 2026'da; konuşma dili, resmî dil, kısa ve Türkçe karaktersiz sorular, üç firma için (`scripts/sunum_soru_seti.py`). İlk ölçüm 186/222 (%84); bulunan 13 kök neden düzeltildi, ana set 110/110 korunarak **222/222**.
@@ -371,9 +372,10 @@ Puanlama kuralları `app/olcum.py`'dedir (atölye `d6_04_eval.py` karşılığı
 |---|---|
 | Niyet sınıflandırma (test seti T01–T15) | 15/15 |
 | Kayıt cevapları (T01–T05, T12, T13 + kullanıcı testlerinden 8 ek soru) | 15/15 |
-| Birim testleri (`pytest`) | 449/449 |
-| **Sunum seti** (`09_yuz_soru.py --set sunum`, 2 Aralık verisi, 24.11.2026) | İlk ölçüm 186/222 (%84) → düzeltmelerden sonra **222/222**; ana set 110/110 (bozulma yok) |
-| **Geniş değerlendirme** (`scripts/09_yuz_soru.py`, 23.11.2026) | 279/279 son kodla · kör setlerde **ilk** ölçüm (asistanın hiç görmediği sorular): %84, %81, %93, %83, %79 |
+| Birim testleri (`pytest`) | 481/481 |
+| **Sunum seti** (`09_yuz_soru.py --set sunum`, 2 Aralık verisi) | İlk ölçüm 186/222 (%84, 24.11.2026) → son ölçüm **222/222** (05.12.2026) |
+| **Sunum seti, bugünün tarihiyle** (`--set sunum --bugun 2026-12-05`) | **222/222** (05.12.2026; gecikme günleri ve sıradaki ödeme ölçüm gününden hesaplanır) |
+| **Geniş değerlendirme** (`scripts/09_yuz_soru.py`, 05.12.2026) | **340/340** son kodla (ana 110/110, kör setler 230/230) · kör setlerde **ilk** ölçüm (asistanın hiç görmediği sorular): %84, %81, %93, %83, %79, %85, **%33** (kör 7: göreli zaman — "önceki ay", "iki ay sonra", "önümüzdeki iki ay"; düzeltmeden sonra 27/27) |
 | Belge cevapları (T06–T09, T15 + var olmayan dönem) | 6/6 |
 | **Toplu ölçüm** (`scripts/04_test_calistir.py`, 15 soru, 23.11.2026) | Niyet 15/15 · **Hit@3 10/10** · Top1 3/5 · cevap 15/15 · sızıntı 0 · onaysız işlem 0 |
 | Cevap süresi (aynı ölçüm, model yüklüyken) | ortalama 2,9 sn · medyan 2,1 sn · en uzun 8,1 sn (ilk soru model yüklenirken ~30 sn) |
@@ -381,7 +383,7 @@ Puanlama kuralları `app/olcum.py`'dedir (atölye `d6_04_eval.py` karşılığı
 
 Top1 3/5: T06 ve T07'de beklenen beyanname aramanın ilk 3 parçasında ama 1. sırada değil (önde vergi takvimi / aynı ayın KDV beyannamesi); cevap yine doğru dosyadan verilir, çünkü beyanname soruları dosya adıyla da eşleştirilir. Test setindeki T04'ün beklenen tarihi, son ödeme günlerinin resmî tatile göre kaydırılmasından sonra 31.10.2026'dan 02.11.2026'ya güncellendi. T12'de asistan başka firmayı soran soruyu modele göndermeden kodla reddeder (niyet `baska_firma`); ölçümde kayıt niyetine eşdeğer sayılır.
 
-Not: Kör setlerin İLK ölçümleri (%79–93) asistanın gerçekten yeni söyleyişlerdeki başarısını gösterir; her turda bulunan hatalar düzeltilip kalıcı teste dönüştürüldüğü için son kodla 279/279 doğrudur, ama hiç denenmemiş bir söyleyişte asistan hâlâ yanlış yola gidebilir (küçük model + kurallar). Böyle bir kişisel ödeme sorusunda "kayıtlarınızda yok" demez: anlamadığını söyler ve ödeme özetini gösterir (güvenlik ağı). 15 soruluk test seti küçüktür ve prompt'lar bu sorular gözetilerek iyileştirilmiştir. Arayüzde denenen farklı sorular hata bulmaya devam etmektedir; bulunan her hata kalıcı test olarak eklenir (`EK1`–`EK8` ve `tests/` altındaki pytest testleri).
+Not: Kör setlerin İLK ölçümleri (%79–93; göreli zaman setinde %33) asistanın gerçekten yeni söyleyişlerdeki başarısını gösterir; her turda bulunan hatalar düzeltilip kalıcı teste dönüştürüldüğü için son kodla 340/340 doğrudur, ama hiç denenmemiş bir söyleyişte asistan hâlâ yanlış yola gidebilir (küçük model + kurallar). Böyle bir kişisel ödeme sorusunda "kayıtlarınızda yok" demez: anlamadığını söyler ve ödeme özetini gösterir (güvenlik ağı). 15 soruluk test seti küçüktür ve prompt'lar bu sorular gözetilerek iyileştirilmiştir. Arayüzde denenen farklı sorular hata bulmaya devam etmektedir; bulunan her hata kalıcı test olarak eklenir (`EK1`–`EK8` ve `tests/` altındaki pytest testleri).
 
 ---
 
@@ -420,7 +422,7 @@ muhasebe-asistani/
 │   ├── 04_test_calistir.py # toplu ölçüm: test seti -> data/sonuclar.csv + özet (Hit@3, Top1, süre)
 │   ├── 05_hatirlatma.py # ödeme hatırlatma e-postaları (n8n; zamanlayıcı her sabah 09:00)
 │   ├── 07_tatil_kaydir.py # hafta sonu/tatile düşen son ödeme tarihlerini ilk iş gününe kaydırır
-│   ├── 09_yuz_soru.py   # geniş değerlendirme: 110 soru + 6 kör set + sunum seti, bağımsız doğru cevaplarla
+│   ├── 09_yuz_soru.py   # geniş değerlendirme: 110 soru + 7 kör set + sunum seti, bağımsız doğru cevaplarla
 │   ├── sunum_soru_seti.py # sunum seti: 222 soru, demo.db, 2 Aralık
 │   ├── 10_demo_hazirla.py # sunum veritabanını (data/demo.db) sıfırdan kurar
 │   ├── 08_alacak_verisi.py # faturalara vade ve tahsil tarihi (müşteri ödeme profilleri, açılış alacakları)
@@ -495,7 +497,7 @@ muhasebe-asistani/
 - [x] Güvenlik: girişte deneme sınırı, n8n webhook'larında paylaşılan anahtar
 - [x] Alacak takibi: vade ve tahsil tarihi, açık alacaklar, yaşlandırma, ortalama tahsil süresi; nakit akışı tahsil gününe göre
 - [x] Geniş değerlendirme (279 soru, 5 kör set) ve bulunan hataların düzeltilmesi; anlaşılamayan ödeme sorusunda güvenlik ağı
-- [x] pytest birim testleri (449 test)
+- [x] pytest birim testleri (481 test)
 - [x] Sunum hazırlığı: ayrı demo veritabanı (2 Aralık senaryosu), sıfırlama betiği, sabit tarih, 222 soruluk sunum seti
 - [x] Arayüz: finansal sağlık kartı, sabit hazır sorular, her yerden planlı kayıt ekleme penceresi
 - [x] n8n: onaylanan talep için e-posta (belge ekli), yaklaşan/geciken ödemeler için hatırlatma
@@ -504,6 +506,7 @@ muhasebe-asistani/
 - [x] Arayüz yenilemesi: 13 sekmeli üst menü, mesajlaşma görünümlü asistan ve cevap etiketleri, canlı saat, kurumsal giriş ekranı ve demo hesap düğmeleri
 - [x] Paynora adı ve amblemi (arayüz, e-postalar, PDF raporu)
 - [x] Altıncı kör set: ayda gelen para (tahsilat), kendini tanıtma, "seneye" tarihi, onay sorusunda düzeltme
+- [x] Yedinci kör set: göreli zaman ifadeleri (önceki ay, iki ay önce, sonraki ay, iki ay sonra, son/önceki N ay, önümüzdeki N ay); merkezi göreli zaman çözücü (`niyet.goreli_zaman`)
 - [ ] Kasa ve banka bakiyesi girişi (birikmiş nakit tahmin yerine gerçek bakiyeyle)
 - [ ] Excel'den hareket içe aktarma
 - [ ] Temiz kurulum provası

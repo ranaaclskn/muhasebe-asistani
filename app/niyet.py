@@ -460,7 +460,7 @@ def gun_araligi(s):
         return bas.isoformat(), (bas + timedelta(days=6)).isoformat(), "gelecek hafta"
     if re.search(r"\bbu hafta", s):
         return BUGUN, (bugun + timedelta(days=6 - bugun.weekday())).isoformat(), "bu hafta"
-    m = re.search(rf"(?:önümüzdeki|gelecek|sonraki|ön\w*müz\w*)?\s*({_SAYI_GUN})\s+gün", s)
+    m = re.search(rf"(?:önümüzdeki|gelecek|sonraki|ön\w*müz\w*)?\s*\b({_SAYI_GUN})\s+gün", s)  # \b: "s-on gün-ü" değil
     if m and re.search(r"önümüzdeki|gelecek|sonraki|içinde|içerisinde|kadar|ön\w*müz", s):
         n = int(m.group(1)) if m.group(1).isdigit() else {**_SAYILAR, "on beş": 15, "otuz": 30}[m.group(1)]
         return BUGUN, (bugun + timedelta(days=n)).isoformat(), f"önümüzdeki {n} gün"
@@ -799,9 +799,77 @@ def _planli_kalibi(s):
     return None
 
 
+_SAYI_AY = r"\d{1,2}|on iki|on bir|bir|iki|üç|dört|beş|altı|yedi|sekiz|dokuz|on"
+_AY_SOZ = r"\s+ay(?!r|nı|ni\b|n\b)"  # "ay", "ayın", "ayda", "ayki"... ("ayrı", "aynı" değil)
+
+
+def _n(x):
+    return int(x) if x.isdigit() else _SAYILAR[x]
+
+
+def goreli_zaman(s):
+    """Göreli zaman ifadesi -> ("ay", "YYYY-AA") | ("aralik", bas, bit) | None. (s küçük harfli soru)
+    Tanımlar (bugün 23 Kasım): geçen/önceki/bir önceki ay = Ekim; iki ay önce = Eylül; sonraki/gelecek/
+    önümüzdeki ay = Aralık; iki ay sonra = Ocak; son/önceki/geçmiş N ay = bu aydan önceki N TAM ay;
+    önümüzdeki/sonraki/gelecek N ay = bu aydan SONRAKİ N ay. Kör set 7'de (ilk ölçüm 9/27) bu ifadelerin çoğu
+    tanınmıyordu (yalnızca "geçen ay", "gelecek ay" ve "son N ay" vardı)."""
+    bu = BUGUN[:7]
+    m = re.search(rf"\b(?:önümüzdeki|onumuzdeki|sonraki|gelecek|ileriki)\s+({_SAYI_AY}){_AY_SOZ}", s)
+    if m:
+        n = _n(m.group(1))
+        return ("aralik", _ay_ekle(bu, 1), _ay_ekle(bu, n)) if n > 1 else ("ay", _ay_ekle(bu, 1))
+    m = re.search(rf"\b(?:son|önceki|geçmiş|geçen|evvelki|geride kalan)\s+({_SAYI_AY}){_AY_SOZ}", s)
+    if m:
+        n = _n(m.group(1))
+        return ("aralik", _ay_ekle(bu, -n), _ay_ekle(bu, -1)) if n > 1 else ("ay", _ay_ekle(bu, -1))
+    m = re.search(rf"\b({_SAYI_AY})\s+ay\s+(?:önce|evvel)(?!s)", s)  # "3 ay öncesine göre" kıyastır, ay değil
+    if m:
+        return ("ay", _ay_ekle(bu, -_n(m.group(1))))
+    m = re.search(rf"\b({_SAYI_AY})\s+ay\s+sonra", s)
+    if m:
+        return ("ay", _ay_ekle(bu, _n(m.group(1))))
+    if re.search(rf"\b(?:geçen|önceki|evvelki|geçtiğimiz){_AY_SOZ}", s):
+        return ("ay", _ay_ekle(bu, -1))
+    if re.search(rf"\b(?:gelecek|sonraki|önümüzdeki|ön\w*müz\w*|onumuz\w*|ileriki|haftaya){_AY_SOZ}", s):
+        return ("ay", _ay_ekle(bu, 1))
+    return None
+
+
+_GORELI_DISI = (r"maaş|bordro|ücret|çalışan|personel|fatura|tahsil|müşteri|gelen|giren|planl|eklediğim|kira|"
+                r"gecik|faiz|zamm|ceza|son gün|son tarih|ne zaman|para çık|gider|harcama|masraf|düşerse|artarsa|"
+                r"alırsam|beyan|nakit")
+
+
+def goreli_odeme_niyeti(soru):
+    """Göreli zamanlı VERGİ/PRİM ÖDEME sorusu -> niyet (modele gitmez), değilse None.
+    geçmiş ay -> odenenler, bu/gelecek ay -> ay_odemeleri (kayıt yoksa tahmin), geçmiş aralık -> odeme_araligi,
+    gelecek aralık -> gelecek_aylar. "Önceki ayın KDV'si ne kadar" dönem sorusudur -> durum.
+    Maaş, fatura, tahsilat, planlı kayıt, gecikme, son tarih soruları kendi yollarında kalır."""
+    s = soru.replace("İ", "i").replace("I", "ı").lower()
+    g = goreli_zaman(s)
+    if not g or not re.search(r"öde|vergi|prim|kdv|sgk|muhtasar|devlet|yatır", s) or re.search(_GORELI_DISI, s):
+        return None
+    tur, bu = _tek_acik_tur(s), BUGUN[:7]
+    ek = [tur] if tur else []
+    if g[0] == "ay":
+        ay = g[1]
+        if tur and ay < bu and re.search(r"ay[ıi]n\b|ayki\b", s) \
+                and not re.search(r"ödedi|ödeyece|ödenecek|ödeme yap|yatırdı", s):
+            return {"niyet": "kayit", "sorgu": "durum", "parametreler": [tur, ay], "duzeltme": "göreli dönem"}
+        sorgu = "odenenler" if ay < bu else "ay_odemeleri"
+        return {"niyet": "kayit", "sorgu": sorgu, "parametreler": [ay] + ek, "duzeltme": "göreli ay"}
+    _, bas, bit = g
+    sorgu = "odeme_araligi" if bit < bu else "gelecek_aylar"
+    return {"niyet": "kayit", "sorgu": sorgu, "parametreler": [bas, bit] + ek, "duzeltme": "göreli aralık"}
+
+
 def _soru_ayi(s):
-    """Sorudaki ay ifadesi -> 'YYYY-AA' ya da None. 'bu ay', 'geçen ay', 'gelecek ay', ay adı (+yıl)."""
+    """Sorudaki ay ifadesi -> 'YYYY-AA' ya da None. 'bu ay', 'geçen ay', 'gelecek ay', 'iki ay önce',
+    'bir önceki ay', ay adı (+yıl). Göreli ifadeleri goreli_zaman çözer (yalnız TEK ay; aralıklar None)."""
     bu_ay = BUGUN[:7]
+    g = goreli_zaman(s)
+    if g and g[0] == "ay":
+        return g[1]
     if re.search(r"gelecek ay|ön\w*müz\w* ay|onumuz\w* ay|sonraki ay|haftaya ay", s):  # yazım hatası da tutar
         return _ay_ekle(bu_ay, 1)
     if "geçen ay" in s:

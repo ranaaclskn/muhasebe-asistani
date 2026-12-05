@@ -137,7 +137,7 @@ def bordro_kalibi(soru, firma_id=None):
 # ---------- Zaman seçimi ----------
 def _secilen_aylar(s, donemler, varsayilan="son"):
     """Sorudaki zamana göre bordro ayları -> (aylar, hata). varsayilan: 'son' (en son ay) | 'hepsi'."""
-    m = re.search(r"son (\d{1,2}|" + "|".join(sorted(_SAYILAR, key=len, reverse=True)) + r") ay", s)
+    m = re.search(r"\b(?:son|önceki|geçmiş|geçen) (\d{1,2}|" + "|".join(sorted(_SAYILAR, key=len, reverse=True)) + r") ay", s)
     if m:
         n = int(m.group(1)) if m.group(1).isdigit() else _SAYILAR[m.group(1)]
         bitis = min(_onceki_ay(BUGUN[:7]), donemler[-1])

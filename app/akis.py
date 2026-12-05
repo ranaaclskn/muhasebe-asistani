@@ -30,7 +30,7 @@ from app.emirler import (EKSIK_SORULARI, alan_cozumle, emir_cikar, evet_mi, ipta
 from app.bordro import bordro_kalibi
 from app.kayit import cevapla_kayit, donem_tr, planli_aciklama_cevabi, planli_eslesme, tarih_tr, tl
 from app.log import log_yaz
-from app.niyet import baska_firma_adi, niyet_belirle, tahsilat_kalibi, yazim_duzelt
+from app.niyet import baska_firma_adi, goreli_odeme_niyeti, niyet_belirle, tahsilat_kalibi, yazim_duzelt
 
 # Asistan ödeme YAPAMAZ (para hareketi yok): "benim yerime KDV'mi öde", "parayı yatır". Model bunu ödeme
 # geçmişine yönlendiriyordu. "ödedim mi / ödersem / ödemeliyim" gibi sorular buraya girmez.
@@ -148,6 +148,12 @@ def niyet_dugumu(d: Durum):
         idler = planli_eslesme(d["soru"], d["firma_id"])
         if idler:
             return {"niyet": {"niyet": "kayit", "sorgu": "planli_eslesen", "parametreler": idler}}
+    # Göreli zamanlı vergi/prim ödeme soruları ("önceki ay ne ödedim", "iki ay sonra ne kadar öderim",
+    # "önümüzdeki iki ay"): model belgeye / yanlış aya gönderiyordu (kör set 7, ilk ölçüm 9/27); yolu kod seçer
+    if not emir_kalibi(d["soru"]):
+        goreli = goreli_odeme_niyeti(d["soru"])
+        if goreli:
+            return {"niyet": goreli}
     return {"niyet": niyet_belirle(d["soru"])}
 
 
