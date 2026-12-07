@@ -218,12 +218,13 @@ SORGULAR = {
                   LIMIT 3""",
     },
     "odeme_gecmisi": {
-        "aciklama": "Bir türün geçmiş ödemeleri, ne zaman ve ne kadar ödendiği (son 6 kayıt)",
-        "parametreler": ["tur"],
+        "aciklama": "Geçmiş ödemeler (tür verilirse o tür), ne zaman ve ne kadar ödendiği (son 6 kayıt)",
+        "parametreler": [],
+        "istege_bagli": ["tur"],  # verilmezse tüm türler, ödeme tarihine göre ("son ödediğim vergi hangisi")
         "sql": """SELECT id, tur, donem, tutar_tl, son_odeme_tarihi, durum, odeme_tarihi
                   FROM yukumlulukler
-                  WHERE firma_id = :firma_id AND tur = :tur AND durum = 'Ödendi'
-                  ORDER BY son_odeme_tarihi DESC
+                  WHERE firma_id = :firma_id AND (:tur IS NULL OR tur = :tur) AND durum = 'Ödendi'
+                  ORDER BY CASE WHEN :tur IS NULL THEN odeme_tarihi ELSE son_odeme_tarihi END DESC
                   LIMIT 6""",
     },
     "faturalar": {

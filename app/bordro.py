@@ -529,9 +529,20 @@ def _karsilastirma(s, secilen, toplamlar):
     return _sonuc(metin, [f"bordro:{r['donem']}" for r in kullanilan], kullanilan)
 
 
-def _maliyet_cevabi(firma_id, secilen):
+def _maliyet_cevabi(firma_id, secilen, toplamlar=None):
     """Toplam personel maliyeti = brüt ücret + işveren SGK/işsizlik payı.
-    İşveren payı = o dönemin SGK prim tahakkuku (yukumlulukler) − bordrodaki işçi payları."""
+    İşveren payı = o dönemin SGK prim tahakkuku (yukumlulukler) − bordrodaki işçi payları.
+    Seçilen dönem(ler)in SGK tahakkuku henüz yoksa (ör. bu ayın tahakkuku gelecek ay oluşur) SGK tahakkuku olan
+    SON döneme düşülür ve bu açıkça söylenir (kör set 9: "personel maliyetim ne kadar" -> "hesaplanamadı" diyordu)."""
+    if toplamlar and secilen and not any(calistir("durum", firma_id, "SGK primi", t["donem"]) for t in secilen):
+        son = next((t for t in sorted(toplamlar, key=lambda x: x["donem"], reverse=True)
+                    if calistir("durum", firma_id, "SGK primi", t["donem"])), None)
+        if son:
+            once = ", ".join(donem_tr(t["donem"]) for t in secilen)
+            r = _maliyet_cevabi(firma_id, [son])
+            r["cevap"] = (f"{once} için SGK prim tahakkuku henüz oluşmadığından işveren payı bilinmiyor; SGK tahakkuku "
+                          f"olan son dönem **{donem_tr(son['donem'])}**:\n\n" + r["cevap"])
+            return r
     satirlar, kaynaklar, toplam = [], [], 0.0
     for t in secilen:
         sgk = calistir("durum", firma_id, "SGK primi", t["donem"])
@@ -622,7 +633,7 @@ def bordro_cevabi(soru, firma_id):
 
     # 4) Personel maliyeti (brüt + işveren payı)
     if re.search(r"maliyet|işveren pay|işveren yük|personel gider|işçilik gider", s):
-        return _maliyet_cevabi(firma_id, secilen)
+        return _maliyet_cevabi(firma_id, secilen, toplamlar)
 
     satirlar = [r for d in aylar for r in calistir("ay_bordrosu", firma_id, d)]
     # 5) Görevlere göre özet ("eleman türlerine göre maaşlar")

@@ -56,8 +56,20 @@ TAHSIL_EDILEN = (r"(?:ödemesi|parası|bedeli|tahsilatı)\s+(?:alınan|alınmı�
                  r"ödenen|ödenmiş|tamamlanan)\s+(?:\w+\s+)?fatura|"
                  r"(?:ödenen|ödenmiş|tahsil edilen|tahsil edilmiş|kapanan|kapanmış|kapatılan|tahsil ettiğim)\s+"
                  r"(?:\w+\s+)?fatura")
+# KAYIT DIŞI: kasa / banka bakiyesi ve banka kredisi Paynora'da TUTULMUYOR. Kör set 9'da "banka hesabımda ne kadar
+# para var" kredi taksiti planlı kaydını ("Demo Bank"), "kasa bakiyem" ve "kredi taksitim var mı" genel ret mesajını
+# alıyordu. ("kasaya giren para" tahsilattır, "hangi bankadan kredi çekeyim / kredi faizi" kapsam dışıdır.)
+KASA_BANKA = (r"\bkasa(?:m|mız|mda|mızda|da|daki|dakiler)?\b|kasa bakiye|banka (?:hesab|bakiye)\w*|"
+              r"bankada(?:ki)?\b|hesap bakiye\w*|hesab\w* (?:\w+ )?ne kadar para")
+KREDI = r"kredi (?:taksit|borc|borç|ödeme|kart)\w*|\btaksit(?:im|imiz|lerim|lerimiz)\b"
+# ALIŞ: yıl ya da genel alış faturası toplamı (ay söylenirse o ayın faturaları eski yolda: "Eylül alış faturaları")
+ALIS = (r"alış fatura\w*|alım fatura\w*|tedarikçi fatura\w*|gider fatura\w*|\balışlar(?:ım|ımız)?\b|"
+        r"(?:toplam|yıllık|bu yılki?|bu seneki?) (?:\w+ )?alış\b|ne kadar alış")
+# CARİ (adla): "Anadolu Lojistik ile ne kadar iş yaptım" -> o carinin ekstresi (model planlı ödemelere gidiyordu)
+CARI_IS = (r"\bile\b (?:\w+ )?(?:ne kadar|kaç|toplam) (?:\w+ )?(?:iş|alışveriş|ticaret|işlem|fatura)\w*|"
+           r"\bile (?:olan )?(?:işlem|ticaret|alışveriş)\w*|(?:ne kadar|kaç) (?:liralık )?iş (?:yapt|yapmış)")
 # Bu analizler, tahsilat / bordro gibi erken kod yollarından ÖNCE denenir (akis.niyet_dugumu)
-ONCELIKLI = {"stok", "kar_zarar", "ciro", "tahsil_edilen"}
+ONCELIKLI = {"stok", "kar_zarar", "ciro", "tahsil_edilen", "kayit_disi", "alis"}
 
 
 def _kucuk(metin):
@@ -76,6 +88,9 @@ def _ay_var(s):
 def analiz_kalibi(soru):
     """Analiz sorusu ise niyet sözlüğü, değilse None."""
     s = _kucuk(soru)
+    if (re.search(KASA_BANKA, s) and not re.search(r"\bkredi\b.*(?:öner|çek|faiz|oran|hangi)|havale|\beft\b|gönder|yatır", s)) \
+            or (re.search(KREDI, s) and not re.search(r"öner|çek(?:eyim|elim|meli)|faiz|oran|hangi banka", s)):
+        return {"niyet": "kayit", "sorgu": "kayit_disi", "parametreler": [], "duzeltme": "kasa/banka/kredi kalıbı"}
     if re.search(STOK, s):  # senaryodan da önce: "stok azalırsa ne olur" de stok kaydı sorusudur
         return {"niyet": "kayit", "sorgu": "stok", "parametreler": [], "duzeltme": "stok kalıbı"}
     # SENARYO: koşul eki + iş değişkeni ("satışlar %10 düşerse", "2 kişi işe alırsam", "maliyetler artarsa")
@@ -105,13 +120,16 @@ def analiz_kalibi(soru):
                           r"ne kadar|toplam|liste", s):
         tur = "satici" if re.search(r"tedarikçi|satıcı|alış yaptığım|aldığım", s) else "musteri"
         return {"niyet": "kayit", "sorgu": "cari", "parametreler": [tur], "duzeltme": "cari hesap kalıbı"}
-    # "X ekstresi" / "cari hesabım": müşteri mi satıcı mı cevapta adından bulunur
-    if re.search(r"\bekstre|cari hesab", s):
+    # "X ekstresi" / "cari hesabım" / "X ile ne kadar iş yaptım": müşteri mi satıcı mı cevapta adından bulunur
+    if re.search(r"\bekstre|cari hesab", s) or re.search(CARI_IS, s):
         return {"niyet": "kayit", "sorgu": "cari", "parametreler": ["musteri"], "duzeltme": "cari ekstre kalıbı"}
     if re.search(KAR_ZARAR, s) or (re.search(ZARAR, s) and not re.search(r"gecik|ceza|faiz|zam", s)):
         return {"niyet": "kayit", "sorgu": "kar_zarar", "parametreler": [], "duzeltme": "kâr-zarar kalıbı"}
     if re.search(CIRO, s) and not re.search(r"tahsil|alaca|['’]", s) and not _ay_var(s):
         return {"niyet": "kayit", "sorgu": "ciro", "parametreler": [], "duzeltme": "ciro kalıbı"}
+    if re.search(ALIS, s) and re.search(r"toplam|ne kadar|kaç|tutar|özet|yıl|sene|aylık|liste|göster", s) \
+            and not re.search(r"tahsil|ödenmemiş|vadesi|['’]", s) and not _ay_var(s) and not re.search(KOSUL, s):
+        return {"niyet": "kayit", "sorgu": "alis", "parametreler": [], "duzeltme": "alış toplamı kalıbı"}
     # UYARILAR: nelere dikkat etmeliyim / riskler
     if re.search(r"uyarı|dikkat etme|neye dikkat|nelere dikkat|risk|acil|öncelik", s):
         return {"niyet": "kayit", "sorgu": "uyarilar", "parametreler": [], "duzeltme": "uyarı kalıbı"}
@@ -597,7 +615,74 @@ def tahsil_edilen_cevabi(firma_id, soru):
             "satirlar": tahsil, "yontem": "analiz"}
 
 
+def kayit_disi_cevabi(firma_id, soru):
+    """Kasa / banka bakiyesi ve banka kredileri kayıtlarda yok: rakam UYDURULMAZ. Kredi sorusunda kullanıcının
+    eklediği planlı kredi/taksit kayıtları varsa onlar gösterilir."""
+    from app import db
+    from app.kayit import satir_metni
+    s = _kucuk(soru)
+    if re.search(KREDI, s) or re.search(r"\bkredi", s):
+        planli = [r for r in db.planli_islemler(firma_id) if re.search(r"kredi|taksit", _kucuk(r["aciklama"]))]
+        gelecek = [r for r in planli if r["tarih"] >= db.BUGUN] or planli[-1:]
+        if gelecek:
+            metin = ("Eklediğiniz planlı kayıtlarda kredi taksiti var:\n\n" + "\n".join(satir_metni(r) for r in gelecek)
+                     + "\n\n_Banka kredi bakiyeniz (kalan anapara) Paynora'da tutulmuyor; yalnızca eklediğiniz taksitler görünür._")
+            return {"cevap": metin, "kaynaklar": [f"plan#{r['id']}" for r in gelecek], "satirlar": gelecek,
+                    "yontem": "analiz"}
+        return {"cevap": "Planlı kayıtlarınızda kredi taksiti yok. Banka kredileri Paynora'da tutulmuyor; yalnızca sizin "
+                         "eklediğiniz planlı ödemeler görünür. Bir taksiti takip etmek isterseniz planlı ödeme olarak "
+                         "ekleyebilirsiniz.", "kaynaklar": [], "satirlar": [], "yontem": "analiz"}
+    con = db.baglan()
+    try:
+        alacak = con.execute("SELECT COALESCE(SUM(tutar_tl),0) FROM faturalar WHERE firma_id = ? AND tip = 'Satış' "
+                             "AND tarih <= ? AND (odeme_tarihi IS NULL OR odeme_tarihi > ?)",
+                             (firma_id, db.BUGUN, db.BUGUN)).fetchone()[0]
+        borc = con.execute("SELECT COALESCE(SUM(tutar_tl),0) FROM yukumlulukler WHERE firma_id = ? AND durum != 'Ödendi'",
+                           (firma_id,)).fetchone()[0]
+    finally:
+        con.close()
+    metin = ("Kasa ve banka bakiyeleriniz Paynora'da tutulmuyor (banka hesap hareketleri kayıtlarda yok); bu yüzden "
+             "şu an ne kadar paranız olduğunu söyleyemem, tahmin de yürütmüyorum.\n\nKayıtlardaki ilgili bilgiler:\n"
+             f"- Tahsil edilmemiş satış faturaları (alacak): {_tl(round(alacak, 2))}\n"
+             f"- Ödenmemiş vergi ve prim yükümlülükleri: {_tl(round(borc, 2))}\n\n"
+             "Güncel bakiye için banka hesap özetinize bakabilir ya da muhasebecinize danışabilirsiniz.")
+    return {"cevap": metin, "kaynaklar": ["analiz: alacaklar", "analiz: ödenmemiş yükümlülükler"], "satirlar": [],
+            "yontem": "analiz"}
+
+
+def alis_cevabi(firma_id, soru):
+    """Yıl içindeki alış faturaları: ay ay toplam, genel toplam ve en çok alım yapılan satıcılar."""
+    from app import db
+    from app.kayit import donem_tr
+    s = _kucuk(soru)
+    yil = _soru_yili(s)
+    con = db.baglan()
+    try:
+        aylar = [dict(r) for r in con.execute(
+            "SELECT substr(tarih,1,7) ay, SUM(tutar_tl) t, COUNT(*) n FROM faturalar WHERE firma_id = ? AND tip = 'Alış' "
+            "AND tarih LIKE ? AND tarih <= ? GROUP BY 1 ORDER BY 1", (firma_id, f"{yil}-%", db.BUGUN))]
+        satici = [dict(r) for r in con.execute(
+            "SELECT karsi_taraf, SUM(tutar_tl) t, COUNT(*) n FROM faturalar WHERE firma_id = ? AND tip = 'Alış' "
+            "AND tarih LIKE ? AND tarih <= ? GROUP BY 1 ORDER BY 2 DESC LIMIT 3", (firma_id, f"{yil}-%", db.BUGUN))]
+    finally:
+        con.close()
+    if not aylar:
+        return {"cevap": f"{yil} yılında alış faturanız kayıtlarda yok.", "kaynaklar": [], "satirlar": [],
+                "yontem": "analiz"}
+    toplam, adet = round(sum(a["t"] for a in aylar), 2), sum(a["n"] for a in aylar)
+    liste = "\n".join(f"- {donem_tr(a['ay'])}: {_tl(round(a['t'], 2))} ({a['n']} fatura)" for a in aylar)
+    en = "\n".join(f"- {x['karsi_taraf']}: {_tl(round(x['t'], 2))} ({x['n']} fatura)" for x in satici)
+    metin = (f"{yil} alış faturalarınız (fatura tarihine göre), ay ay:\n\n{liste}\n\n"
+             f"**Toplam: {_tl(toplam)}** ({adet} fatura)\n\nEn çok alım yaptığınız satıcılar:\n{en}\n\n"
+             "Satıcı bazında ayrıntı panelin **Cari hesaplar** sekmesinde.")
+    return {"cevap": metin, "kaynaklar": [f"analiz: alış {yil}"], "satirlar": aylar, "yontem": "analiz"}
+
+
 def analiz_cevabi(soru, firma_id, sorgu, parametreler):
+    if sorgu == "kayit_disi":
+        return kayit_disi_cevabi(firma_id, soru)
+    if sorgu == "alis":
+        return alis_cevabi(firma_id, soru)
     if sorgu == "stok":
         return stok_cevabi(firma_id)
     if sorgu == "kar_zarar":

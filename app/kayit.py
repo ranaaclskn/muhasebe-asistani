@@ -165,8 +165,13 @@ def sablon_cevap(sorgu, satirlar, toplam, parametreler=None):
     baslik = baslik[0].upper() + baslik[1:]
     if sorgu == "odeme_gecmisi":  # "en son ne zaman ödedim" -> asıl cevap ilk satırda, liste altta
         s0 = satirlar[0]
-        baslik = (f"En son {s0['tur']} ödemeniz **{tarih_tr(s0['odeme_tarihi'])}** tarihinde yapıldı "
-                  f"({donem_tr(s0['donem'])} dönemi, {tl(s0['tutar_tl'])}).\n\n{baslik}")
+        ayni_gun = [s for s in satirlar if s["odeme_tarihi"] == s0["odeme_tarihi"]]
+        if not parametreler and len(ayni_gun) > 1:  # tür sorulmadı ve son ödeme günü birden çok ödeme var
+            kalemler = ", ".join(f"{s['tur']} ({donem_tr(s['donem'])} dönemi, {tl(s['tutar_tl'])})" for s in ayni_gun)
+            baslik = (f"En son ödemeleriniz **{tarih_tr(s0['odeme_tarihi'])}** tarihinde yapıldı: {kalemler}.\n\n{baslik}")
+        else:
+            baslik = (f"En son {s0['tur']} ödemeniz **{tarih_tr(s0['odeme_tarihi'])}** tarihinde yapıldı "
+                      f"({donem_tr(s0['donem'])} dönemi, {tl(s0['tutar_tl'])}).\n\n{baslik}")
     # "5 ödeme göster" ama yaklaşan yalnızca 4 kayıt var -> eksik geldiğini AÇIKÇA söyle
     if sorgu == "yaklasanlar" and parametreler and int(parametreler[0]) > n:
         baslik = f"{parametreler[0]} ödeme istediniz; kayıtlarda yaklaşan yalnızca {n} ödeme var:"
@@ -759,7 +764,7 @@ def _cevapla_kayit(soru, firma_id, niyet):
         return tahsilat_cevabi(firma_id, *parametreler)
     if sorgu == "gun_icinde":  # 'bu hafta / önümüzdeki 7 gün' -> aralık KODLA (niyet.gun_araligi)
         return gun_icinde_cevabi(firma_id, *parametreler)
-    if sorgu in ("saglik", "cari", "senaryo", "uyarilar", "alacak", "stok", "kar_zarar", "ciro", "tahsil_edilen"):  # panel analizleri (döngüsel import olmasın diye burada)
+    if sorgu in ("saglik", "cari", "senaryo", "uyarilar", "alacak", "stok", "kar_zarar", "ciro", "tahsil_edilen", "kayit_disi", "alis"):  # panel analizleri (döngüsel import olmasın diye burada)
         from app.analiz_sorulari import analiz_cevabi
         return analiz_cevabi(soru, firma_id, sorgu, parametreler)
     if sorgu == "gecikme_orani":  # genel oran / hesaplama sorusu: config'teki resmî oran

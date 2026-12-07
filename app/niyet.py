@@ -184,6 +184,8 @@ _TUR_KELIMELERI = [("geçici vergi", "Geçici vergi"), ("kdv", "KDV"), ("muhtasa
 # Ödeme fiilleri: "ödeyeceğim / ödenecek / ödemem" ve "sigortaya yatıracağım"
 _ODEME_FIILI = r"öde(?:yece|me|necek)|yatır(?:aca|ıla|ma)"
 # Finans/piyasa sohbeti (kur, borsa, altın): kişisel muhasebe kaydı değil -> kapsam dışı (belgeye gitmesin)
+_KONU_DISI = (r"programlama|kodlama|yazılım dili|hava durumu|yemek tarifi|\bfilm\w*|\bdizi\b|\bmaç\w*|"
+              r"tatil(?:e)? (?:öner|nere)|hangi dili? öğren")
 _PIYASA = r"\bdolar|\beuro\b|döviz|\bkur(?:u|lar)?\b|borsa|hisse|bitcoin|kripto|\baltın|faiz oranları"
 
 
@@ -236,6 +238,10 @@ def kural_duzelt(soru, sonuc):
     # Kredi/banka faizi gibi konular buraya girmez: yalnızca GECİKME zammı/faizi/cezası.
     if re.search(_PIYASA, s) and not any(k in s for k, _ in _TUR_KELIMELERI) and not re.search(r"vergi|fatura", s):
         return {"niyet": "kapsam_disi", "sorgu": None, "parametreler": [], "duzeltme": "piyasa sorusu -> kapsam dışı"}
+    # Açıkça muhasebe dışı konular ("hangi programlama dilini öğrenmeliyim"): model menü değişince bunları belgeye
+    # gönderebiliyor (8 Ara, sunum D174); alan kelimesi yoksa kapsam dışı
+    if re.search(_KONU_DISI, s) and not any(k in s for k in ALAN_KELIMELERI) and not re.search(r"vergi|fatura|maaş", s):
+        return {"niyet": "kapsam_disi", "sorgu": None, "parametreler": [], "duzeltme": "konu dışı -> kapsam dışı"}
     # "Ayın 5'inde ne ödeyeceğim?" -> o günün vergi/prim + planlı kayıtları (kod cevaplar)
     if _ayin_gunu(s):
         return {"niyet": "kayit", "sorgu": "gun_odemeleri", "parametreler": [_ayin_gunu(s)],
@@ -467,6 +473,45 @@ def gun_araligi(s):
     return None
 
 
+def tek_gun(s):
+    """'yarın ödemem var mı', 'öbür gün ne ödeyeceğim', 'bugün ödenecek bir şey var mı' -> o gün 'YYYY-AA-GG', yoksa None.
+    'bugün' yalnız ödeme kalıbıyla birlikte ('bugüne kadar', 'bugün itibarıyla borcum' bir gün sorusu değil).
+    (Kör set 9: 'yarın ödemem var mı' belgeye gidip "Yarın ödemem var" diye UYDURULUYORDU.)"""
+    from datetime import date, timedelta
+    bugun = date.fromisoformat(BUGUN)
+    if re.search(r"öbür gün|yarından sonra", s):
+        return (bugun + timedelta(days=2)).isoformat()
+    if re.search(r"\byarın\b|\byarin\b", s):
+        return (bugun + timedelta(days=1)).isoformat()
+    if re.search(r"\bbugün\b (?:\w+ )?(?:ödeme|ödenecek|ödeyece|ödemem|son gün)|\bbugün ne (?:öde|var)|\bbugünkü ödeme", s):
+        return BUGUN
+    return None
+
+
+_BERI = r"(?:ndan|dan|tan|nden|den|ten|ından|inden)\s+(?:beri|bu yana|itibaren|bugüne)"
+
+
+def beri_araligi(s):
+    """'temmuzdan beri', 'mart ayından bu yana', 'yılbaşından beri' -> (başlangıç ayı, bu ay) ya da None.
+    Bu aydan sonraki ay adı geçen yılın ayıdır ('aralıktan beri', bugün Kasım -> geçen Aralık)."""
+    bu = BUGUN[:7]
+    if re.search(r"yıl ?başı" + _BERI + r"|yılın başı" + _BERI + r"|ocak başı" + _BERI, s):
+        return f"{bu[:4]}-01", bu
+    for i, ad in enumerate(AYLAR, 1):
+        if re.search(rf"\b{ad}(?:\s+ay)?(?:ı)?'?{_BERI}", s):
+            yil = int(bu[:4]) - (i > int(bu[5:7]))
+            return f"{yil}-{i:02d}", bu
+    return None
+
+
+def _son_odenen_kalibi(s):
+    """'son ödediğim vergi hangisi', 'en son hangi ödemeyi yaptım', 'son yaptığım ödeme ne' -> ödeme GEÇMİŞİ.
+    (Kör set 9: model gecikmiş borcu gösteriyordu.) Son ödeme TARİHİ / gelecek soruları buraya girmez."""
+    return bool(re.search(r"\bson (?:ödediğ|ödedi[gğ]|yaptığ\w* ödeme|yatırdığ|ödenen)\w*|"
+                          r"en son (?:ne|neyi|hangi\w*|ne zaman)\s+(?:\w+\s+){0,2}(?:ödedi\w*|ödendi|yatırdı\w*|yaptı\w*)", s)
+                and not re.search(r"ödeyece|ödenecek|ödemeli|son (?:ödeme )?(?:tarihi|günü)|gecik", s))
+
+
 def _ek_kayit_kalibi(s):
     """100 soruluk değerlendirmede yanlış yola giden kayıt soruları -> (sorgu, parametreler) ya da None."""
     if "beyan" in s or re.search(r"ödersem|ödemezsem|ne olur|tahmin|faiz|zammı|ceza", s):
@@ -478,6 +523,14 @@ def _ek_kayit_kalibi(s):
     gv = _gecici_donem(s)
     if tur == "Geçici vergi" and gv:
         return "durum", [tur, gv]
+    # 'Son ödediğim vergi hangisi' -> ödeme geçmişi (tür yoksa tüm türler, ödeme tarihine göre)
+    if _son_odenen_kalibi(s):
+        return "odeme_gecmisi", [tur] if tur else []
+    # 'Yarın ödemem var mı', 'bugün ödenecek bir şey var mı' -> o günün kayıtları (vergi/prim + planlı)
+    gun = tek_gun(s)
+    if gun and re.search(r"öde|borç|vergi|prim|son gün|var mı|ne var|neler|yatır", s) \
+            and not re.search(r"ödedi|ödendi|ödenmiş|yatırdı", s):
+        return "gun_odemeleri", [gun]
     # Çok kısa soru: yalnız ay + tür ('mayıs kdv', 'ekim sgk') -> o dönemin kaydı
     if tur and _ay_adi_donem(s) and len(re.findall(r"\w+", s)) <= 3:
         return "durum", [tur, _ay_adi_donem(s)]
@@ -535,7 +588,9 @@ def _ek_kayit_kalibi(s):
         return "gec_odenenler", []
     # 'Bir sonraki vergi ödemem hangisi' (tekil) -> en yakın; tür varsa o türün sıradakisi
     if re.search(r"(?:bir )?sonraki (?:\w+ )?ödeme(?!ler)|sıradaki (?:\w+ )?ödeme(?!ler)|en yakın (?:\w+ )?ödeme(?!ler)|"
-                 r"ilk ödeme(?:m|miz)|\bsırada (?:\w+ )?(?:hangi |ne )?(?:ödeme|vergi|borç)|sıra hangi", s) \
+                 r"ilk ödeme(?:m|miz)|\bsırada (?:\w+ )?(?:hangi |ne )?(?:ödeme|vergi|borç)|sıra hangi|"
+                 # "sıradaki son tarih" (8 Ara: sorgu menüsü değişince model gecikmişleri seçmeye başladı)
+                 r"(?:sıradaki|bir sonraki|en yakın) son (?:ödeme )?(?:tarih|gün)", s) \
             and not _yaklasan_adet(s):
         return ("siradaki_tur", [tur]) if tur else ("en_yakin", [])
     return None
@@ -851,6 +906,14 @@ def goreli_odeme_niyeti(soru):
     Ay ADI lokatif ekliyse ("kasım ayında", "kasımda") o da ÖDEME AYIDIR (dönem değil): "kasım ayında sgk ödemesi ne
     kadardı" model tarafından Kasım DÖNEMİ sanılıp "kayıtlarınızda yok" deniyordu (kullanıcı, 5 Aralık)."""
     s = soru.replace("İ", "i").replace("I", "ı").lower()
+    # "Temmuzdan beri ne kadar vergi ödedim" -> Temmuz..bu ay ödenenler (kör set 9: model yıl biçimini bozup belgeye
+    # düşüyordu ve RAG tek bir beyannameden toplam UYDURUYORDU)
+    beri = beri_araligi(s)
+    if beri and re.search(r"öde|vergi|prim|kdv|sgk|muhtasar|yatır", s) and not re.search(_GORELI_DISI, s) \
+            and not re.search(_GELECEK_ODEME, s):
+        tur = _tek_acik_tur(s)
+        return {"niyet": "kayit", "sorgu": "odeme_araligi", "parametreler": list(beri) + ([tur] if tur else []),
+                "duzeltme": "-den beri aralığı"}
     g = goreli_zaman(s)
     if not g:
         lokatif = _lokatif_ay(s)

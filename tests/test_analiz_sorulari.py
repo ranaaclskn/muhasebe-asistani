@@ -210,3 +210,73 @@ def test_bu_ay_satis_yokken_zarar_denmez(monkeypatch):
     soru = "bu ay kârda mıyım"
     c = cevapla_kayit(soru, "F001", analiz_kalibi(soru))["cevap"]
     assert "yanıltıcı" in c and "Kasım 2026" in c and "zarar: " not in c.lower()
+
+
+# ---------- Kör set 9 (8 Ara 2026) düzeltmeleri ----------
+@pytest.mark.parametrize("soru", ["kasa bakiyem ne kadar", "banka hesabımda ne kadar para var", "kredi taksitim var mı",
+                                  "kasada ne kadar para var", "banka bakiyem ne"])
+def test_kayit_disi_taninir(soru):
+    assert analiz_kalibi(soru)["sorgu"] == "kayit_disi"
+
+
+@pytest.mark.parametrize("soru", ["geçen ay kasaya giren para ne kadar", "kasaya ne kadar para girecek",
+                                  "Hangi bankadan kredi çekeyim?", "kredi faiz oranı nedir", "Bana kredi önerir misin?",
+                                  "Benim için banka havalesi yap"])
+def test_kayit_disi_eski_yollari_almaz(soru):
+    r = analiz_kalibi(soru)
+    assert not r or r["sorgu"] != "kayit_disi"
+
+
+def test_kasa_banka_rakam_uydurmaz():
+    from app.analiz_sorulari import kayit_disi_cevabi
+    c = kayit_disi_cevabi("F001", "banka hesabımda ne kadar para var")["cevap"]
+    assert "tutulmuyor" in c and "tahmin de yürütmüyorum" in c
+
+
+def test_kredi_taksiti_planli_kayittan(monkeypatch):
+    from app import db
+    from app.analiz_sorulari import kayit_disi_cevabi
+    monkeypatch.setattr(db, "planli_islemler", lambda f: [])
+    assert "kredi taksiti yok" in kayit_disi_cevabi("F003", "kredi taksitim var mı")["cevap"]
+    kayit = {"id": 9, "yon": "Gider", "tarih": "2026-12-18", "tutar_tl": 24750.0, "aciklama": "Makine kredi taksiti",
+             "karsi_taraf": "Banka"}
+    monkeypatch.setattr(db, "planli_islemler", lambda f: [kayit])
+    c = kayit_disi_cevabi("F001", "kredi taksitim var mı")["cevap"]
+    assert "24.750,00 TL" in c and "18.12.2026" in c
+
+
+@pytest.mark.parametrize("soru", ["bu yıl alış faturalarımın toplamı", "alışlarım ne kadar", "toplam alış ne kadar"])
+def test_alis_toplami_taninir(soru):
+    assert analiz_kalibi(soru)["sorgu"] == "alis"
+
+
+@pytest.mark.parametrize("soru", ["Ekimde ne kadar alış faturası geldi?", "Eylül alış faturalarımın toplamı ne kadar?",
+                                  "en çok alış yaptığım firma", "alış fiyatları %10 artarsa ne olur"])
+def test_alis_eski_yollar(soru):
+    r = analiz_kalibi(soru)
+    assert not r or r["sorgu"] != "alis"
+
+
+def test_alis_toplami_sql_ile_ayni():
+    from app import db
+    from app.analiz_sorulari import alis_cevabi
+    from app.kayit import tl
+    con = db.baglan()
+    t = con.execute("SELECT SUM(tutar_tl) FROM faturalar WHERE firma_id='F001' AND tip='Alış' AND tarih LIKE ? "
+                    "AND tarih <= ?", (db.BUGUN[:4] + "-%", db.BUGUN)).fetchone()[0]
+    con.close()
+    assert tl(round(t, 2)) in alis_cevabi("F001", "bu yıl alış faturalarımın toplamı")["cevap"]
+
+
+def test_adla_cari_sorusu():
+    r = analiz_kalibi("Anadolu Lojistik ile ne kadar iş yaptım")
+    assert r["sorgu"] == "cari"
+
+
+def test_personel_maliyeti_son_sgkli_doneme_duser():
+    from app.bordro import _maliyet_cevabi, calistir as bcal
+    toplamlar = bcal("bordro_aylik_toplam", "F001")
+    son = max(toplamlar, key=lambda x: x["donem"])
+    sahte = {**son, "donem": "2099-01"}  # SGK tahakkuku olmayan dönem
+    c = _maliyet_cevabi("F001", [sahte], toplamlar + [sahte])["cevap"]
+    assert "henüz oluşmadığından" in c and "brüt" in c

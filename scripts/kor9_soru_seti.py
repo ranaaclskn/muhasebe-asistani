@@ -68,8 +68,9 @@ def sorular_kor9(K, h):
     ekle("Borç", "F002", "geçici vergimi ödedim mi", odendi_der("2026-11-16"))
     ekle("Borç", "F003", "eylül sgk primi ödendi mi", odenmedi_der())
     ekle("Borç", "F001", "gecikme zammı ne kadar oldu", tutar(K.gecikme_zammi(gec1)))
-    ekle("Borç", "F003", "sgk primini bugün ödersem ne kadar öderim",
-         tutar(round(gec3["tutar_tl"] + K.gecikme_zammi(gec3), 2)))
+    # SGK gecikme cezası/zammı 6183'teki vergi zammından farklı hesaplanır; asistan bilerek hesaplamaz, ana borcu verip
+    # tutarı SGK'nın hesaplayacağını söyler (8 Ara: ilk kontrol yanlışlıkla vergi formülünü bekliyordu)
+    ekle("Borç", "F003", "sgk primini bugün ödersem ne kadar öderim", ve(tutar(gec3["tutar_tl"]), herhangi("sgk")))
     # B) Bu ay / gelecek ödemeler
     ekle("Gelecek", "F001", "bu ay ne kadar vergi ödeyeceğim", herhangi("tahmin"))
     ekle("Gelecek", "F002", "aralık ayında ödemem gereken vergiler", herhangi("tahmin"))
