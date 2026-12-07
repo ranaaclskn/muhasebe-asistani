@@ -1015,10 +1015,11 @@ def main():
     p.add_argument("--id", help="Virgülle ayrılmış soru kimlikleri (ör. S001,S050)")
     p.add_argument("--kategori", help="Yalnızca bu kategori (ör. Alacak)")
     p.add_argument("--bugun", default=None, help="varsayılan 2026-11-23 (sunum setinde 2026-12-02)")
-    p.add_argument("--set", default="ana", choices=["ana", "kor", "kor2", "kor3", "kor4", "kor5", "kor6", "kor7", "kor8", "sunum"],
+    p.add_argument("--set", default="ana", choices=["ana", "kor", "kor2", "kor3", "kor4", "kor5", "kor6", "kor7", "kor8", "kor9", "sunum"],
                    help="ana: 110 soru; kor: düzeltmede bakılmamış yeni sorular; sunum: 200 soru, demo.db, 2 Aralık")
     a = p.parse_args()
-    a.bugun = a.bugun or ("2026-12-02" if a.set == "sunum" else "2026-11-23")
+    a.bugun = a.bugun or {"sunum": "2026-12-02", "kor9": "2026-12-07"}.get(a.set, "2026-11-23")
+    demo = a.set in ("sunum", "kor9")  # sunum veritabanı (data/demo.db) ve kendi planlı kayıtları
     os.environ["BUGUN"] = a.bugun
 
     import app.db as db
@@ -1026,13 +1027,13 @@ def main():
     from app.config import VERI_DIR
 
     gecici = Path(tempfile.mkdtemp(prefix="yuz_soru_"))
-    kaynak = VERI_DIR / ("demo.db" if a.set == "sunum" else "muhasebe.db")
-    if a.set == "sunum" and not kaynak.exists():
+    kaynak = VERI_DIR / ("demo.db" if demo else "muhasebe.db")
+    if demo and not kaynak.exists():
         sys.exit("Önce sunum veritabanını kurun: python scripts/10_demo_hazirla.py")
     shutil.copy(kaynak, gecici / "muhasebe.db")
     db.DB_YOLU, db._SEMA_GUNCEL = gecici / "muhasebe.db", False
     akis.asistan = akis.akis_kur(gecici / "checkpoint.sqlite")
-    if a.set != "sunum":  # sunum setinde demo.db'nin kendi planlı kayıtları kullanılır
+    if not demo:  # sunum setinde demo.db'nin kendi planlı kayıtları kullanılır
         con = db.baglan()  # şema güncel olsun; planlı kayıtlar bilinen iki kayıt
         con.execute("DELETE FROM planli_islemler")
         con.commit()
@@ -1045,6 +1046,10 @@ def main():
         sys.path.insert(0, str(KOK / "scripts"))
         from sunum_soru_seti import sorular_sunum
         liste = sorular_sunum(K, sys.modules[__name__])
+    elif a.set == "kor9":
+        sys.path.insert(0, str(KOK / "scripts"))
+        from kor9_soru_seti import sorular_kor9
+        liste = sorular_kor9(K, sys.modules[__name__])
     else:
         liste = {"ana": sorular, "kor": sorular_kor, "kor2": sorular_kor2, "kor3": sorular_kor3, "kor4": sorular_kor4, "kor5": sorular_kor5, "kor6": sorular_kor6, "kor7": sorular_kor7, "kor8": sorular_kor8}[a.set](K)
     if a.id:
@@ -1086,7 +1091,7 @@ def main():
         print(f"{kimlik} {'✓' if ok else '✗'} {kat:<12} {firma} {sure:5.1f} sn  {soru}"
               + ("" if ok else f"\n      -> {notu}\n      CEVAP: {cevap[:230].replace(chr(10), ' ')}"))
 
-    cikti = VERI_DIR / {"ana": "yuz_soru_sonuclar.csv", "kor": "kor_soru_sonuclar.csv", "kor2": "kor2_soru_sonuclar.csv", "kor3": "kor3_soru_sonuclar.csv", "kor4": "kor4_soru_sonuclar.csv", "kor5": "kor5_soru_sonuclar.csv", "kor6": "kor6_soru_sonuclar.csv", "kor7": "kor7_soru_sonuclar.csv", "kor8": "kor8_soru_sonuclar.csv", "sunum": "sunum_soru_sonuclar.csv"}[a.set]
+    cikti = VERI_DIR / {"ana": "yuz_soru_sonuclar.csv", "kor": "kor_soru_sonuclar.csv", "kor2": "kor2_soru_sonuclar.csv", "kor3": "kor3_soru_sonuclar.csv", "kor4": "kor4_soru_sonuclar.csv", "kor5": "kor5_soru_sonuclar.csv", "kor6": "kor6_soru_sonuclar.csv", "kor7": "kor7_soru_sonuclar.csv", "kor8": "kor8_soru_sonuclar.csv", "kor9": "kor9_soru_sonuclar.csv", "sunum": "sunum_soru_sonuclar.csv"}[a.set]
     with open(cikti, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(satirlar[0]))
         w.writeheader()
