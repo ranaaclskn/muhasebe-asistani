@@ -44,7 +44,7 @@ def test_analiz_sorulari_tanınır(soru, sorgu):
 
 
 ESKI = ["SGK primini geç ödersem ne olur?", "son bir senede kaç kişi işe alındı", "bu yıl işe alınanlar kimler",
-        "müşterilerden ne kadar tahsilat bekliyorum", "satış faturalarım ne kadar", "Ekim faturalarımı göster",
+        "müşterilerden ne kadar tahsilat bekliyorum", "Ekim faturalarımı göster",
         "kaç kişi çalışıyor", "maaş giderleri geçen aya göre arttı mı", "gecikmiş ödemelerimin faizi ne kadar",
         "gecikme zammı oranı nedir", "önümüzdeki ay SGK primini tahmin et", "elektrik faturası 10 Aralık ödeyeceğim",
         "kira ödeyeceğim, kaydet", "Aralık nakit planım"]
@@ -111,3 +111,94 @@ def test_sohbet_akisi_isealim_senaryosunu_bordroya_gondermez(monkeypatch, tmp_pa
 def test_kayit_dagiticisi_analiz_sorgularini_cevaplar():
     r = cevapla_kayit("Finansal sağlık puanım kaç?", "F002", {"sorgu": "saglik", "parametreler": []})
     assert r["yontem"] == "analiz" and "Finansal sağlık puanınız" in r["cevap"]
+
+
+# ---------- Stok, kâr-zarar / bilanço, ciro, tahsil edilen faturalar (7 Aralık 2026, kör set 8) ----------
+@pytest.mark.parametrize("soru, sorgu", [
+    ("yıl sonu ne kadar stok kalacak", "stok"), ("depoda kaç ürün kaldı", "stok"), ("envanter değerim", "stok"),
+    ("yıl sonu kar zarar blançosu", "kar_zarar"), ("bu yıl ne kadar kâr ettim", "kar_zarar"),
+    ("zarar ediyor muyum", "kar_zarar"), ("gelir tablomu göster", "kar_zarar"), ("karzarar", "kar_zarar"),
+    ("ekim ayı kâr zarar", "kar_zarar"), ("bilançomu çıkar", "kar_zarar"),
+    ("aylık toplam ciro ne kadar", "ciro"), ("satış faturalarım ne kadar", "ciro"), ("yıllık hasılat", "ciro"), ("ne kadar satış yaptım bu sene", "ciro"),
+    ("ödemesi alınan faturalar neler", "tahsil_edilen"), ("ödemesi yapılmış faturalar neler", "tahsil_edilen"),
+    ("tahsil edilen faturalarım", "tahsil_edilen"), ("ödemesi alınmamış faturalar", "alacak"), ("vadesi geçmiş alacağım var mı", "alacak"),
+])
+def test_yeni_analizler_tanınır(soru, sorgu):
+    assert akis.niyet_dugumu({"soru": soru, "firma_id": "F001"})["niyet"]["sorgu"] == sorgu
+
+
+@pytest.mark.parametrize("soru", ["Kasım satışlarımız ne kadar?", "Net kâr marjımız kaç?", "depo kirası ne zaman",
+                                  "Kasımda tahsil edilen faturalar", "Satışlarım %20 düşerse ne olur?"])
+def test_eski_yollar_bozulmadi(soru):
+    sorgu = akis.niyet_dugumu({"soru": soru, "firma_id": "F001"})["niyet"].get("sorgu")
+    assert sorgu not in ("stok", "kar_zarar", "ciro", "tahsil_edilen")
+
+
+def _sql(q, *p):
+    return db.baglan().execute(q, p).fetchone()[0]
+
+
+def _tl_metin(x):
+    return f"{abs(x):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def test_stok_cevabi_kayit_yok_der_tahsilat_vermez():
+    c = cevapla_kayit("yıl sonu ne kadar stok kalacak", "F001", analiz_kalibi("yıl sonu ne kadar stok kalacak"))["cevap"]
+    assert "tutulmuyor" in c and "tahsil edilecek" not in c
+
+
+def test_kar_zarar_bagimsiz_toplamlarla_tutar():
+    from app.analiz import kar_zarar
+    satis = _sql("SELECT SUM(tutar_tl) FROM faturalar WHERE firma_id='F002' AND tip='Satış' AND tarih LIKE '2026%' "
+                 "AND tarih<=?", db.BUGUN)
+    alis = _sql("SELECT SUM(tutar_tl) FROM faturalar WHERE firma_id='F002' AND tip='Alış' AND tarih LIKE '2026%' "
+                "AND tarih<=?", db.BUGUN)
+    k = kar_zarar("F002")
+    assert k["gercek"]["satis"] == round(satis, 2) and k["gercek"]["alis"] == round(alis, 2)
+    g = k["gercek"]
+    assert g["net"] == round(g["satis"] - g["alis"] - g["personel"] - g["diger"], 2)
+    # personel = brüt + işveren payı (SGK tahakkuku − işçi payları) bordro dönemlerinde
+    ekim = k["aylar"]["2026-10"]["personel"]
+    brut, isci = db.baglan().execute("SELECT SUM(brut_tl), SUM(sgk_isci_tl+issizlik_isci_tl) FROM bordrolar "
+                                     "WHERE firma_id='F002' AND donem='2026-10'").fetchone()
+    sgk = _sql("SELECT tutar_tl FROM yukumlulukler WHERE firma_id='F002' AND tur='SGK primi' AND donem='2026-10'")
+    assert ekim == pytest.approx(brut + sgk - isci, abs=0.01)
+    assert k["yil_sonu"]["satis"] >= g["satis"]  # tahmin gerçekleşenin altına inmez
+
+
+def test_kar_zarar_ve_bilanco_cevabi():
+    soru = "yıl sonu kar zarar blançosu"
+    c = cevapla_kayit(soru, "F001", analiz_kalibi(soru))["cevap"]
+    from app.alacak import ozet
+    assert "Yıl sonu tahmini" in c and "Bilanço" in c and "çıkaramam" in c
+    assert _tl_metin(ozet("F001")["acik_tutar"]) in c
+
+
+def test_ciro_aylik_ve_toplam():
+    soru = "aylık toplam ciro ne kadar"
+    c = cevapla_kayit(soru, "F003", analiz_kalibi(soru))["cevap"]
+    ekim = _sql("SELECT SUM(tutar_tl) FROM faturalar WHERE firma_id='F003' AND tip='Satış' AND tarih LIKE '2026-10%'")
+    yil = _sql("SELECT SUM(tutar_tl) FROM faturalar WHERE firma_id='F003' AND tip='Satış' AND tarih LIKE '2026%' "
+               "AND tarih<=?", db.BUGUN)
+    assert _tl_metin(ekim) in c and _tl_metin(yil) in c and "vergi" not in c.lower()
+
+
+def test_tahsil_edilen_faturalar():
+    soru = "ödemesi alınan faturalar neler"
+    c = cevapla_kayit(soru, "F002", analiz_kalibi(soru))["cevap"]
+    toplam = _sql("SELECT SUM(tutar_tl) FROM faturalar WHERE firma_id='F002' AND tip='Satış' AND odeme_tarihi<=?",
+                  db.BUGUN)
+    assert _tl_metin(toplam) in c and "alış faturası" not in c  # 'alınan' açıkça tahsilat: alışlar gösterilmez
+    c2 = cevapla_kayit("ödemesi yapılmış faturalar neler", "F002",
+                       analiz_kalibi("ödemesi yapılmış faturalar neler"))["cevap"]
+    assert "alış faturası" in c2  # belirsiz söyleyiş: alış faturaları da anılır
+
+
+def test_vadesi_gecen_sorusunda_once_vadesi_gecenler():
+    """Panel uyarısı 'Vadesi geçmiş N alacak · X TL' der; asistan da aynı rakamla BAŞLAMALI (önce tüm açık
+    alacakların toplamını söylüyordu, kullanıcı rakamlar farklı sandı)."""
+    from app.alacak import ozet
+    o = ozet("F001")
+    c = cevapla_kayit("vadesi geçen tahsilatlarım", "F001", analiz_kalibi("vadesi geçen tahsilatlarım"))["cevap"]
+    ilk = c.split("\n")[0]
+    assert _tl_metin(o["vadesi_gecen_tutar"]) in ilk and _tl_metin(o["acik_tutar"]) not in ilk

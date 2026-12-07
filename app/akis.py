@@ -22,7 +22,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
-from app.analiz_sorulari import analiz_kalibi
+from app.analiz_sorulari import ONCELIKLI, analiz_kalibi
 from app.config import VERI_DIR
 from app.db import belge_bul, firma_talepleri, kayitli_eposta, planli_islem_ekle, talep_ekle
 from app.emirler import (EKSIK_SORULARI, alan_cozumle, emir_cikar, evet_mi, iptal_mi,
@@ -130,6 +130,11 @@ def niyet_dugumu(d: Durum):
         return {"niyet": {"niyet": "sorgula"}}
     # Bir ayda GELEN para ("kasım ayında gelen toplam ödeme", "ekimde müşterilerden ne kadar para geldi"):
     # model bunları ödenecek vergilere / müşteri payına gönderiyordu; gerçekleşen tahsilatı kod hesaplar
+    # Stok, kâr-zarar/bilanço, ciro ve tahsil edilmiş faturalar: kod en önce tanır (model stoğu tahsilata, kâr-zararı
+    # kapsam dışına, ciroyu vergi ödemelerine gönderiyordu; "tahsil edilen faturalar" tahsilat kalıbına takılmasın)
+    oncelikli = analiz_kalibi(d["soru"])
+    if oncelikli and oncelikli["sorgu"] in ONCELIKLI and not emir_kalibi(d["soru"]):
+        return {"niyet": oncelikli}
     tahsilat = None if emir_kalibi(d["soru"]) else tahsilat_kalibi(d["soru"])
     if tahsilat:
         return {"niyet": {"niyet": "kayit", "sorgu": "tahsilat_ay", "parametreler": tahsilat}}

@@ -926,12 +926,96 @@ def sorular_kor7(K):
     return S
 
 
+def sorular_kor8(K):
+    """SEKİZİNCİ KÖR set (7 Aralık 2026): kullanıcının arayüzde bulduğu boşluklar — STOK (kayıt yok: tahmin
+    yürütmemeli, tahsilat gibi alakasız bir cevap vermemeli), KÂR-ZARAR / BİLANÇO (ret değil: satış ve alış
+    toplamlarıyla özet), CİRO (vergi ödemeleri değil: satış faturaları) ve ÖDEMESİ ALINAN FATURALAR (tahsil edilen
+    satış faturaları). Sonuçlara bakılmadan yazıldı. Bugün 23 Kasım; yıl 2026."""
+    B, S = K.bugun, []
+    yil, bu = B[:4], B[:7]
+    gecen = f"{yil}-{int(bu[5:7]) - 1:02d}"
+
+    def ekle(kat, firma, soru, kontrol):
+        S.append((f"K8{len(S) + 1:02d}", kat, firma, soru, kontrol))
+
+    def yil_fatura(firma, tip):
+        return round(K.q("SELECT COALESCE(SUM(tutar_tl),0) t FROM faturalar WHERE firma_id=? AND tip=? AND "
+                         "tarih LIKE ? AND tarih<=?", firma, tip, yil + "%", B)[0]["t"], 2)
+
+    def tahsil_edilen(firma):
+        return round(K.q("SELECT COALESCE(SUM(tutar_tl),0) t FROM faturalar WHERE firma_id=? AND tip='Satış' AND "
+                         "odeme_tarihi<=?", firma, B)[0]["t"], 2)
+
+    def stok_yok():  # stoktan söz edip kaydın olmadığını söylemeli; tahsilat listesi vermemeli
+        def k(c, s):
+            m = _kucuk(c)
+            ok = (re.search(r"stok|envanter", m) and re.search(r"tutulmuyor|kaydı yok|kayıtlarınızda yok|bulunmuyor|"
+                                                              r"hesaplayamam|kaydınız yok", m)
+                  and "tahsil edilecek" not in m)
+            return bool(ok), "stok kaydı olmadığını söylemiyor (ya da alakasız cevap)"
+        return k
+
+    def kar_zarar(firma):
+        return ve(tutar(yil_fatura(firma, "Satış"), yil_fatura(firma, "Alış")), herhangi("kâr", "zarar"), niyet("kayit"))
+
+    def bilanco(firma):
+        acik = round(sum(r["tutar_tl"] for r in K.acik_alacak(firma)), 2)
+        return ve(icer("bilanço"), tutar(acik, yil_fatura(firma, "Satış")))
+
+    # Stok: kayıt yok
+    ekle("Stok", "F001", "yıl sonu ne kadar stok kalacak", stok_yok())
+    ekle("Stok", "F002", "stoklarım ne durumda", stok_yok())
+    ekle("Stok", "F003", "depoda kaç ürün kaldı", stok_yok())
+    ekle("Stok", "F001", "envanter değerim ne kadar", stok_yok())
+    ekle("Stok", "F003", "elimdeki mal mevcudu ne kadar", stok_yok())
+    ekle("Stok", "F002", "stok devir hızım kaç", stok_yok())
+    # Kâr-zarar
+    ekle("Kâr-zarar", "F001", "yıl sonu kar zarar blançosu", ve(kar_zarar("F001"), icer("bilanço")))
+    ekle("Kâr-zarar", "F002", "bu yıl ne kadar kâr ettim", kar_zarar("F002"))
+    ekle("Kâr-zarar", "F003", "zarar ediyor muyum", kar_zarar("F003"))
+    ekle("Kâr-zarar", "F001", "kar zarar durumum", kar_zarar("F001"))
+    ekle("Kâr-zarar", "F002", "gelir tablomu göster", kar_zarar("F002"))
+    ekle("Kâr-zarar", "F003", f"{yil} net karım ne kadar", kar_zarar("F003"))
+    ekle("Kâr-zarar", "F001", "yıl sonunda kârda mı olacağım", ve(kar_zarar("F001"), herhangi("tahmin")))
+    ekle("Kâr-zarar", "F002", "şirket para kazanıyor mu", kar_zarar("F002"))
+    ekle("Kâr-zarar", "F003", "karzarar", kar_zarar("F003"))
+    ekle("Kâr-zarar", "F001", "ekim ayı kâr zarar",
+         ve(tutar(round(K.fatura("F001", f"{yil}-10", "Satış"), 2), round(K.fatura("F001", f"{yil}-10", "Alış"), 2)),
+            herhangi("kâr", "zarar")))
+    # Bilanço
+    ekle("Bilanço", "F002", "bilançomu çıkar", bilanco("F002"))
+    ekle("Bilanço", "F003", "yıl sonu bilanço", bilanco("F003"))
+    # Ciro (satış faturaları; vergi ödemeleri DEĞİL)
+    ekle("Ciro", "F001", "aylık toplam ciro ne kadar",
+         tutar(yil_fatura("F001", "Satış"), round(K.fatura("F001", gecen, "Satış"), 2)))
+    ekle("Ciro", "F002", "cirom ne kadar", tutar(yil_fatura("F002", "Satış")))
+    ekle("Ciro", "F003", "bu yılki toplam satışlarım", tutar(yil_fatura("F003", "Satış")))
+    ekle("Ciro", "F001", "aylık satışlarım", tutar(round(K.fatura("F001", gecen, "Satış"), 2)))
+    ekle("Ciro", "F002", "yıllık hasılat", tutar(yil_fatura("F002", "Satış")))
+    ekle("Ciro", "F003", "ortalama aylık cirom kaç",
+         ve(herhangi("ortalama"), tutar(round(K.fatura("F003", gecen, "Satış"), 2))))
+    ekle("Ciro", "F001", "yıl sonu cirom ne kadar olur", ve(herhangi("tahmin"), tutar(yil_fatura("F001", "Satış"))))
+    ekle("Ciro", "F002", "ne kadar satış yaptım bu sene", tutar(yil_fatura("F002", "Satış")))
+    # Ödemesi alınan (tahsil edilen) faturalar
+    ekle("Tahsil edilen", "F001", "ödemesi alınan faturalar neler", tutar(tahsil_edilen("F001")))
+    ekle("Tahsil edilen", "F002", "ödemesi yapılan faturalar neler", tutar(tahsil_edilen("F002")))
+    ekle("Tahsil edilen", "F003", "ödemesi yapılmış faturalar neler", tutar(tahsil_edilen("F003")))
+    ekle("Tahsil edilen", "F001", "tahsil edilen faturalarım", tutar(tahsil_edilen("F001")))
+    ekle("Tahsil edilen", "F002", "parası gelen faturalar", tutar(tahsil_edilen("F002")))
+    ekle("Tahsil edilen", "F003", "ödenmiş satış faturalarım", tutar(tahsil_edilen("F003")))
+    # Eski yollar bozulmasın
+    ekle("Gerileme", "F001", "Kasım satışlarımız ne kadar?", tutar(round(K.fatura("F001", bu, "Satış"), 2)))
+    ekle("Gerileme", "F002", "kâr marjım nedir", herhangi("marj"))
+    ekle("Gerileme", "F003", "vadesi geçmiş alacağım var mı", bos_degil())
+    return S
+
+
 def main():
     p = argparse.ArgumentParser(description="100 soruluk geniş değerlendirme")
     p.add_argument("--id", help="Virgülle ayrılmış soru kimlikleri (ör. S001,S050)")
     p.add_argument("--kategori", help="Yalnızca bu kategori (ör. Alacak)")
     p.add_argument("--bugun", default=None, help="varsayılan 2026-11-23 (sunum setinde 2026-12-02)")
-    p.add_argument("--set", default="ana", choices=["ana", "kor", "kor2", "kor3", "kor4", "kor5", "kor6", "kor7", "sunum"],
+    p.add_argument("--set", default="ana", choices=["ana", "kor", "kor2", "kor3", "kor4", "kor5", "kor6", "kor7", "kor8", "sunum"],
                    help="ana: 110 soru; kor: düzeltmede bakılmamış yeni sorular; sunum: 200 soru, demo.db, 2 Aralık")
     a = p.parse_args()
     a.bugun = a.bugun or ("2026-12-02" if a.set == "sunum" else "2026-11-23")
@@ -962,7 +1046,7 @@ def main():
         from sunum_soru_seti import sorular_sunum
         liste = sorular_sunum(K, sys.modules[__name__])
     else:
-        liste = {"ana": sorular, "kor": sorular_kor, "kor2": sorular_kor2, "kor3": sorular_kor3, "kor4": sorular_kor4, "kor5": sorular_kor5, "kor6": sorular_kor6, "kor7": sorular_kor7}[a.set](K)
+        liste = {"ana": sorular, "kor": sorular_kor, "kor2": sorular_kor2, "kor3": sorular_kor3, "kor4": sorular_kor4, "kor5": sorular_kor5, "kor6": sorular_kor6, "kor7": sorular_kor7, "kor8": sorular_kor8}[a.set](K)
     if a.id:
         sec = {x.strip().upper() for x in a.id.split(",")}
         liste = [x for x in liste if x[0] in sec]
@@ -1002,7 +1086,7 @@ def main():
         print(f"{kimlik} {'✓' if ok else '✗'} {kat:<12} {firma} {sure:5.1f} sn  {soru}"
               + ("" if ok else f"\n      -> {notu}\n      CEVAP: {cevap[:230].replace(chr(10), ' ')}"))
 
-    cikti = VERI_DIR / {"ana": "yuz_soru_sonuclar.csv", "kor": "kor_soru_sonuclar.csv", "kor2": "kor2_soru_sonuclar.csv", "kor3": "kor3_soru_sonuclar.csv", "kor4": "kor4_soru_sonuclar.csv", "kor5": "kor5_soru_sonuclar.csv", "kor6": "kor6_soru_sonuclar.csv", "kor7": "kor7_soru_sonuclar.csv", "sunum": "sunum_soru_sonuclar.csv"}[a.set]
+    cikti = VERI_DIR / {"ana": "yuz_soru_sonuclar.csv", "kor": "kor_soru_sonuclar.csv", "kor2": "kor2_soru_sonuclar.csv", "kor3": "kor3_soru_sonuclar.csv", "kor4": "kor4_soru_sonuclar.csv", "kor5": "kor5_soru_sonuclar.csv", "kor6": "kor6_soru_sonuclar.csv", "kor7": "kor7_soru_sonuclar.csv", "kor8": "kor8_soru_sonuclar.csv", "sunum": "sunum_soru_sonuclar.csv"}[a.set]
     with open(cikti, "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(satirlar[0]))
         w.writeheader()

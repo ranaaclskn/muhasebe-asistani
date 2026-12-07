@@ -19,9 +19,11 @@ KOSUL = (r"\w+(?:ırsa|irse|ursa|ürse|arsa|erse)\w*|\b(?!yüksek\b|alçak\b|kı
          r"\bne olur\b|varsay")
 # "gelir" kelime olarak ("denk gelirse" fiili senaryo değişkeni değil: "son gün tatile denk gelirse ne olur")
 DEGISKEN = r"satış|ciro|\bgelir(?!se)|hasılat|maliyet|alış|tedarik|hammadde|satıcı|personel|çalışan|eleman|işçi|kişi"
-ALACAK_KALIBI = (r"vadesi (?:geç|dol)\w* (?:\w+ )?(?:alacak|fatura|tahsilat)|(?:alacak|fatura)\w* vadesi (?:geç|dol)|"
+ALACAK_KALIBI = (r"vadesi (?:geç|dol)\w* (?:\w+ )?(?:alaca[kğ]|fatura|tahsilat)|(?:alaca[kğ]|fatura)\w* vadesi (?:geç|dol)|"
                  r"tahsil edilme(?:miş|yen|di)|tahsil edeme|tahsil olma|açık (?:fatura|alacak)|ödenmemiş satış|"
-                 r"(?:ödenmemiş|ödenmeyen|parası gelmeyen) fatura|parasını (?:almadı|alamadı)|ödemesini (?:almadı|alamadı)|"
+                 r"(?:ödenmemiş|ödenmeyen|parası gelmeyen) fatura|"
+                 r"(?:ödemesi|parası|bedeli) (?:alınmamış|alınmayan|gelmemiş|gelmeyen|yapılmamış|yapılmayan) (?:\w+ )?fatura|"
+                 r"parasını (?:almadı|alamadı)|ödemesini (?:almadı|alamadı)|"
                  r"kim(?:ler)? borçlu|borçlu (?:müşteri|olan)|bana borcu|borcu olan müşteri|"
                  r"alacak yaşlandır|alacak devir|ortalama tahsil|tahsil süre|tahsilat süre|"
                  r"kaç gün\w*\s+(?:içinde\s+)?tahsil|tahsil\w*\s+(?:\w+\s+)?kaç gün|ortalama\s+(?:\w+\s+){0,2}tahsil|"
@@ -32,6 +34,28 @@ ALACAK_KALIBI = (r"vadesi (?:geç|dol)\w* (?:\w+ )?(?:alacak|fatura|tahsilat)|(?
 MUSTERI_ODEME = r"kaç günde|ne kadar sürede|geç öd|zamanında öd|ödemiyor|ödemeyen|ödemedi|borçlu|borcu|gecik"
 # "Moda Butik'ten ne kadar alacağım var?": -den/-dan + alacak, TUTAR YOK (tutar varsa planlı tahsilat kaydıdır)
 KISIDEN_ALACAK = r"\w+'?(?:ten|tan|den|dan)\s+(?:\w+\s+){0,2}(?:alacağ|alaca[kğ]ım|alacak)"
+# STOK: kayıtlarda stok/envanter YOK. Model "yıl sonu ne kadar stok kalacak"ı beklenen tahsilatlara gönderiyordu
+# (yanlış ama doğru görünen cevap); kod yakalar ve kaydın olmadığını söyler. ("depo kirası" stok değildir.)
+STOK = (r"\bstok|envanter|mal mevcud|(?:elde|elim|elimiz)\w* (?:kalan |olan )?(?:mal|ürün)|"
+        r"depo(?:da|mda|muzda|daki)\b|kaç (?:ürün|mal|adet)\w* kal")
+# KÂR-ZARAR / BİLANÇO: model "kâr zarar bilançosu"nu kapsam dışı sanıp reddediyordu. "Kâr marjı / kârlılık"
+# finansal sağlık kalıbında kalır (yukarıda); "prime esas kazanç" beyanname sorusudur (kazanç kelimesi yok).
+KAR_ZARAR = (r"bilan[cç]o|blan[cç]o|gelir tablo|k[aâ]r[- /]*zarar|\bk[aâ]r(?:ım|ımız|ımı|ı|da|a|ın|ımız)?\b|"
+             r"k[aâ]r et|k[aâ]rda|k[aâ]rlı (?:mı|mıyım|mıyız)|ne kadar kazan|para kazan|kazanıyor|kazandı[mk]")
+ZARAR = r"\bzarar\w*"
+# CİRO: satış faturaları toplamı. Model "aylık toplam ciro"yu yıllık VERGİ ödemelerine gönderiyordu. Ay adı geçen
+# satış soruları ("Kasım satışlarımız ne kadar") ayın fatura listesinde kalır (niyet._fatura_kalibi).
+CIRO = (r"\bciro|hasılat|satış(?:lar|ları|larım|larımız|ımız|ım)?\s+(?:\w+\s+)?(?:toplam|tutar|ne kadar|kaç\b)|"
+        r"toplam satış|(?:aylık|yıllık|ortalama|bu yılki?|bu seneki?|geçen yılki?)\s+(?:\w+\s+)?satış|ne kadar satış|"
+        r"satış gelir|\bsatışlarım(?:ız)?\b")
+# ÖDEMESİ ALINAN (tahsil edilmiş) faturalar: model "kayıtlarınızda yok" diyordu. Ay adı geçerse ("kasımda tahsil
+# edilen") o ayın tahsilatı (tahsilat_ay) cevaplar. Olumsuzlar ("alınmamış", "edilmemiş") bu kalıba uymaz.
+TAHSIL_EDILEN = (r"(?:ödemesi|parası|bedeli|tahsilatı)\s+(?:alınan|alınmış|yapılan|yapılmış|gelen|gelmiş|tahsil edilen|"
+                 r"ödenen|ödenmiş|tamamlanan)\s+(?:\w+\s+)?fatura|"
+                 r"(?:ödenen|ödenmiş|tahsil edilen|tahsil edilmiş|kapanan|kapanmış|kapatılan|tahsil ettiğim)\s+"
+                 r"(?:\w+\s+)?fatura")
+# Bu analizler, tahsilat / bordro gibi erken kod yollarından ÖNCE denenir (akis.niyet_dugumu)
+ONCELIKLI = {"stok", "kar_zarar", "ciro", "tahsil_edilen"}
 
 
 def _kucuk(metin):
@@ -42,9 +66,16 @@ def _sayi(deger):
     return int(deger) if deger.isdigit() else SAYILAR.get(deger, 0)
 
 
+def _ay_var(s):
+    from app.niyet import _soru_ayi
+    return _soru_ayi(s)
+
+
 def analiz_kalibi(soru):
     """Analiz sorusu ise niyet sözlüğü, değilse None."""
     s = _kucuk(soru)
+    if re.search(STOK, s):  # senaryodan da önce: "stok azalırsa ne olur" de stok kaydı sorusudur
+        return {"niyet": "kayit", "sorgu": "stok", "parametreler": [], "duzeltme": "stok kalıbı"}
     # SENARYO: koşul eki + iş değişkeni ("satışlar %10 düşerse", "2 kişi işe alırsam", "maliyetler artarsa")
     if re.search(KOSUL, s) and re.search(DEGISKEN, s) and not re.search(r"ödersem|ödemezsem|verirsem|vermezsem", s):
         return {"niyet": "kayit", "sorgu": "senaryo", "parametreler": [], "duzeltme": "senaryo kalıbı"}
@@ -54,6 +85,8 @@ def analiz_kalibi(soru):
                  r"genel durum|şirketimin durumu|işletmemin durumu|firmamın durumu|"
                  r"(?:şirket|işletme|firma)\w*\s+(?:şu an\w*\s+)?(?:ne|nasıl)\s+durum", s):
         return {"niyet": "kayit", "sorgu": "saglik", "parametreler": [], "duzeltme": "finansal sağlık kalıbı"}
+    if re.search(TAHSIL_EDILEN, s) and not _ay_var(s):
+        return {"niyet": "kayit", "sorgu": "tahsil_edilen", "parametreler": [], "duzeltme": "tahsil edilen fatura kalıbı"}
     # ALACAK (fatura alacakları): vadesi geçmiş / tahsil edilmemiş faturalar, borçlu müşteri, tahsil süresi.
     # "Alacaklarım ne kadar", "tahsilat bekliyorum" gibi genel sorular kullanıcının PLANLI tahsilatlarıdır
     # (niyet.py _planli_kalibi); burada yalnızca açıkça fatura alacağını soran kalıplar var.
@@ -73,6 +106,10 @@ def analiz_kalibi(soru):
     # "X ekstresi" / "cari hesabım": müşteri mi satıcı mı cevapta adından bulunur
     if re.search(r"\bekstre|cari hesab", s):
         return {"niyet": "kayit", "sorgu": "cari", "parametreler": ["musteri"], "duzeltme": "cari ekstre kalıbı"}
+    if re.search(KAR_ZARAR, s) or (re.search(ZARAR, s) and not re.search(r"gecik|ceza|faiz|zam", s)):
+        return {"niyet": "kayit", "sorgu": "kar_zarar", "parametreler": [], "duzeltme": "kâr-zarar kalıbı"}
+    if re.search(CIRO, s) and not re.search(r"tahsil|alaca|['’]", s) and not _ay_var(s):
+        return {"niyet": "kayit", "sorgu": "ciro", "parametreler": [], "duzeltme": "ciro kalıbı"}
     # UYARILAR: nelere dikkat etmeliyim / riskler
     if re.search(r"uyarı|dikkat etme|neye dikkat|nelere dikkat|risk|acil|öncelik", s):
         return {"niyet": "kayit", "sorgu": "uyarilar", "parametreler": [], "duzeltme": "uyarı kalıbı"}
@@ -284,6 +321,25 @@ def alacak_cevabi(firma_id, soru):
                      f"(faturadan tahsile {m['ort_tahsil_gun']:.0f} gün)" + (f" · vadesi geçen {_tl(m['vadesi_gecen'])}"
                                                        if m["vadesi_gecen"] else "") for m in mp))
         kaynaklar = ["analiz: alacaklar"]
+    elif re.search(r"vadesi (?:geç|dol)|gecik|geçmiş|geçen|geç kal", s):
+        # "Vadesi geçen alacaklarım": panel uyarısıyla aynı rakamla BAŞLA (vadesi geçenler); toplam açık alacak sonra
+        gecen = [a for a in acik if a["gecikme_gun"] > 0]
+        if gecen:
+            metin = (f"Vadesi geçmiş **{len(gecen)} alacağınız** var, toplam **{_tl(o['vadesi_gecen_tutar'])}**:\n\n"
+                     + "\n".join(f"- **{a['musteri']}** · {a['id']}: {_tl(a['tutar'])}, vade {tarih_tr(a['vade'])} "
+                                  f"— {a['gecikme_gun']} gün gecikti" for a in gecen)
+                     + "\n\nGeciken müşterileri arayıp ödeme tarihi almanızı öneririm.")
+        else:
+            metin = "Vadesi geçmiş alacağınız yok."
+        bekleyen = [a for a in acik if a["gecikme_gun"] <= 0]
+        if bekleyen:
+            metin += (f"\n\nVadesi henüz gelmemiş {len(bekleyen)} fatura daha var "
+                      f"({_tl(round(sum(a['tutar'] for a in bekleyen), 2))}):\n\n"
+                      + "\n".join(f"- {a['musteri']} · {a['id']}: {_tl(a['tutar'])}, vade {tarih_tr(a['vade'])} "
+                                  f"({-a['gecikme_gun']} gün kaldı)" for a in sorted(bekleyen, key=lambda a: a['vade']))
+                      + f"\n\nTahsil edilmemiş toplam alacak (vadesi geçen + gelmeyen): {_tl(o['acik_tutar'])}.")
+        metin += " Ayrıntı: panelin **Alacaklar** sekmesi."
+        kaynaklar = [a["id"] for a in acik] or ["analiz: alacaklar"]
     else:
         gecen = [a for a in acik if a["gecikme_gun"] > 0]
         metin = (f"Tahsil edilmemiş **{o['acik_adet']} satış faturanız** var, toplam **{_tl(o['acik_tutar'])}**."
@@ -307,7 +363,220 @@ def alacak_cevabi(firma_id, soru):
     return {"cevap": metin, "kaynaklar": kaynaklar, "satirlar": acik, "yontem": "analiz"}
 
 
+def _soru_yili(s):
+    from app import db
+    yil = int(db.BUGUN[:4])
+    m = re.search(r"\b(20\d{2})\b", s)
+    if m:
+        return m.group(1)
+    if re.search(r"geçen (?:yıl|sene)|önceki (?:yıl|sene)|bir önceki yıl", s):
+        return str(yil - 1)
+    return str(yil)
+
+
+def stok_cevabi(firma_id):
+    """Stok kaydı YOK: tahmin yürütülmez. Kayıtlarda stokla ilgili tek bilgi alış faturalarıdır."""
+    from app import db
+    from app.kayit import tarih_tr
+    con = db.baglan()
+    try:
+        alis = [dict(r) for r in con.execute(
+            "SELECT id, karsi_taraf, tarih, tutar_tl FROM faturalar WHERE firma_id = ? AND tip = 'Alış' AND tarih <= ? "
+            "AND tarih LIKE ? ORDER BY tarih", (firma_id, db.BUGUN, db.BUGUN[:4] + "-%"))]
+    finally:
+        con.close()
+    metin = ("Stok (envanter) kayıtlarınız Paynora'da tutulmuyor: ürün miktarı, giriş-çıkış ya da sayım bilgisi yok. "
+             "Bu yüzden elinizdeki ya da yıl sonunda kalacak stoğu hesaplayamam; tahmin de yürütmüyorum.")
+    if alis:
+        son = alis[-1]
+        metin += (f"\n\nKayıtlarda stokla ilgili tek bilgi alış faturalarınız: bu yıl **{len(alis)} alış faturası**, "
+                  f"toplam **{_tl(round(sum(a['tutar_tl'] for a in alis), 2))}** (son alış {tarih_tr(son['tarih'])}, "
+                  f"{son['karsi_taraf']}, {_tl(son['tutar_tl'])}). Ne kadarının satıldığı kayıtlarda yok.")
+    metin += ("\n\nYıl sonu stok sayımı ve değerlemesi için muhasebecinize danışabilirsiniz; isterseniz "
+              "“Muhasebecimle görüşme talebi oluştur” yazabilirsiniz.")
+    return {"cevap": metin, "kaynaklar": [a["id"] for a in alis[-3:]], "satirlar": [], "yontem": "analiz"}
+
+
+def _eksi(x):
+    return _tl(-x) if x else _tl(0)
+
+
+def kar_zarar_cevabi(firma_id, soru):
+    from app import db
+    from app.analiz import kar_zarar
+    from app.kayit import donem_tr, tl
+    s = _kucuk(soru)
+    ay = _ay_var(s)
+    bilanco = re.search(r"bilan|blan", s)
+    yil = ay[:4] if ay else _soru_yili(s)
+    k = kar_zarar(firma_id, yil)
+    if not k["aylar"]:
+        return {"cevap": f"{yil} yılı için satış, alış ya da bordro kaydınız yok; kâr-zarar hesaplanamadı.",
+                "kaynaklar": [], "satirlar": [], "yontem": "analiz"}
+    kaynaklar = [f"analiz: kâr-zarar {yil}"]
+    if ay:  # tek ay
+        m = k["aylar"].get(ay)
+        if not m:
+            return {"cevap": f"{donem_tr(ay)} için satış, alış ya da bordro kaydınız yok; kâr-zarar hesaplanamadı.",
+                    "kaynaklar": [], "satirlar": [], "yontem": "analiz"}
+        net = round(m["satis"] - m["alis"] - m["personel"] - m["diger"], 2)
+        metin = (f"**{donem_tr(ay)} kâr-zarar özeti**" + (" (ay henüz bitmedi, bugüne kadar)" if ay >= db.BUGUN[:7] else "")
+                 + f":\n\n- Satışlar ({m['satis_adet']} fatura): {tl(m['satis'])}\n- Alışlar (satıcı faturaları): "
+                 f"{_eksi(m['alis'])}\n- Personel (brüt ücret + işveren SGK): {_eksi(m['personel'])}\n"
+                 + (f"- Diğer giderler (eklediğiniz planlı ödemeler): {_eksi(m['diger'])}\n" if m["diger"] else "")
+                 + f"- **Vergi öncesi {'kâr' if net >= 0 else 'zarar'}: {_tl(net)}**"
+                 + (f" (net marj {_yuzde(net / m['satis'])})" if m["satis"] else "")
+                 + ("\n\n_Bu ayın SGK tahakkuku henüz oluşmadığından işveren payı önceki ayların oranıyla tahmin "
+                    "edildi._" if m["isveren_tahmini"] else ""))
+        return {"cevap": metin + _KAR_NOTU, "kaynaklar": kaynaklar, "satirlar": [m], "yontem": "analiz"}
+    g, y = k["gercek"], k["yil_sonu"]
+    bas = donem_tr(k["ilk_ay"])
+    if y:
+        satirlar = [("Satışlar", g["satis"], y["satis"]), ("Alışlar (satıcı faturaları)", -g["alis"], -y["alis"]),
+                    ("Personel (brüt ücret + işveren SGK)", -g["personel"], -y["personel"]),
+                    ("Diğer giderler (eklediğiniz planlı ödemeler)", -g["diger"], -y["diger"])]
+        tablo = ("| Kalem | Bugüne kadar | Yıl sonu tahmini |\n|---|---:|---:|\n"
+                 + "\n".join(f"| {a} | {_tl(b)} | {_tl(c)} |" for a, b, c in satirlar)
+                 + f"\n| **Vergi öncesi {'kâr' if y['net'] >= 0 else 'zarar'}** | **{_tl(g['net'])}** | **{_tl(y['net'])}** |")
+        ozet = (f"{yil} yılında bugüne kadar vergi öncesi **{'kâr' if g['net'] >= 0 else 'zarar'}: {_tl(g['net'])}**"
+                + (f" (net marj {_yuzde(g['net'] / g['satis'])})" if g["satis"] else "")
+                + f". Yıl sonu tahmini: **{_tl(y['net'])}**.")
+        taban = ", ".join(donem_tr(a).split()[0] for a in k["taban_aylar"])
+        notlar = [f"Tahmin: yılın kalan günleri için satış, alış ve personel {taban} aylarının ortalamasıyla; yılın "
+                  "kalanına eklediğiniz planlı ödemeler diğer giderlere eklendi."]
+        if k["planli_gelir_kalan"]:
+            notlar.append(f"Eklediğiniz planlı tahsilatlar ({tl(k['planli_gelir_kalan'])}) kâra eklenmedi: nakit "
+                          "girişidir; satış faturası kesildiğinde satışlara yansır.")
+    else:
+        tablo = (f"- Satışlar: {tl(g['satis'])}\n- Alışlar (satıcı faturaları): {_eksi(g['alis'])}\n"
+                 f"- Personel (brüt ücret + işveren SGK): {_eksi(g['personel'])}\n"
+                 f"- Diğer giderler (eklediğiniz planlı ödemeler): {_eksi(g['diger'])}\n"
+                 f"- **Vergi öncesi {'kâr' if g['net'] >= 0 else 'zarar'}: {_tl(g['net'])}**")
+        ozet = f"{yil} yılı kâr-zarar özeti:"
+        notlar = []
+    personel_ilk = next((a for a, m in k["aylar"].items() if m["personel"]), None)
+    if personel_ilk and personel_ilk > k["ilk_ay"]:
+        notlar.append(f"Satış kayıtları {bas}, bordro kayıtları {donem_tr(personel_ilk)} ayından başlıyor; önceki "
+                      "aylarda personel gideri olmadığından kâr olduğundan yüksek görünebilir.")
+    if k["isveren_tahmini"]:
+        notlar.append("SGK tahakkuku henüz oluşmamış bordro dönemlerinde işveren payı önceki ayların oranıyla tahmin "
+                      "edildi.")
+    if k["gecici_vergi"]:
+        notlar.append(f"Bu yıl tahakkuk eden geçici vergi {tl(k['gecici_vergi'])}: yıl sonu vergisinden mahsup "
+                      "edilen peşin ödemedir, tabloda gider sayılmadı. KDV de gelir ya da gider değildir.")
+    baslangic = "" if personel_ilk and personel_ilk > k["ilk_ay"] else f"Kayıtlar {bas} ayından başlıyor; "
+    metin = (f"{ozet}\n\n{tablo}\n\n_{baslangic}Tutarlar fatura ve bordro dönemine göre (tahsilat gününe göre "
+             "değil)._")
+    if notlar:
+        metin += "\n\n**Notlar**\n" + "\n".join(f"- {n}" for n in notlar)
+    if bilanco:
+        metin += "\n\n" + _bilanco_metni(firma_id, g["net"])
+        kaynaklar.append("analiz: alacaklar")
+    return {"cevap": metin + _KAR_NOTU, "kaynaklar": kaynaklar, "satirlar": list(k["aylar"].values()),
+            "yontem": "analiz"}
+
+
+_KAR_NOTU = ("\n\nBu, kayıtlarınızdan hesaplanan bir yönetim özetidir; stok değişimi, amortisman ve kaydı olmayan "
+             "giderler dahil değildir. Resmî gelir tablosu için muhasebecinize danışabilirsiniz.")
+
+
+def _bilanco_metni(firma_id, donem_kari):
+    from app.alacak import ozet
+    from app.db import yukumlulukler
+    o = ozet(firma_id)
+    borc = [x for x in yukumlulukler(firma_id) if x["durum"] != "Ödendi"]
+    gec = [x for x in borc if x["durum"] == "Gecikti"]
+    return ("**Bilanço:** Tam bilanço çıkaramam: kasa/banka bakiyesi, stok, demirbaş, kredi ve sermaye kayıtları "
+            "sistemde yok. Kayıtlardan çıkarılabilen kalemler:\n"
+            f"- Ticari alacaklar (tahsil edilmemiş {o['acik_adet']} satış faturası): {_tl(o['acik_tutar'])}"
+            + (f", vadesi geçen {_tl(o['vadesi_gecen_tutar'])}" if o["vadesi_gecen_tutar"] else "") + "\n"
+            f"- Ödenmemiş vergi ve prim borçları ({len(borc)} kayıt): {_tl(round(sum(x['tutar_tl'] for x in borc), 2))}"
+            + (f", gecikmiş {_tl(round(sum(x['tutar_tl'] for x in gec), 2))}" if gec else "") + "\n"
+            f"- Dönem kârı (bugüne kadar, vergi öncesi): {_tl(donem_kari)}")
+
+
+def ciro_cevabi(firma_id, soru):
+    from app import db
+    from app.analiz import kar_zarar
+    from app.kayit import donem_tr, tl
+    s = _kucuk(soru)
+    yil = _soru_yili(s)
+    k = kar_zarar(firma_id, yil)
+    aylar = {a: m for a, m in k["aylar"].items() if m["satis_adet"]}
+    if not aylar:
+        return {"cevap": f"{yil} yılında kesilmiş satış faturanız kayıtlarda yok.", "kaynaklar": [], "satirlar": [],
+                "yontem": "analiz"}
+    toplam, adet = k["gercek"]["satis"], sum(m["satis_adet"] for m in aylar.values())
+    tam = {a: m for a, m in aylar.items() if a < db.BUGUN[:7]}  # ortalamaya yalnız biten aylar
+    ort = sum(m["satis"] for m in tam.values()) / len(tam) if tam else None
+    liste = "\n".join(f"- {donem_tr(a)}: {tl(m['satis'])} ({m['satis_adet']} fatura)" for a, m in aylar.items())
+    metin = (f"{yil} cirosu (satış faturaları, fatura tarihine göre), ay ay:\n\n{liste}\n\n"
+             f"**Toplam: {tl(toplam)}** ({adet} fatura)")
+    if ort is not None:
+        en_y = max(tam, key=lambda a: tam[a]["satis"])
+        en_d = min(tam, key=lambda a: tam[a]["satis"])
+        metin += (f". Aylık ortalama **{tl(round(ort, 2))}** ({len(tam)} tamamlanmış ay); en yüksek "
+                  f"{donem_tr(en_y)}, en düşük {donem_tr(en_d)}.")
+    if yil == db.BUGUN[:4] and db.BUGUN[:7] not in aylar:
+        metin += f"\n\n{donem_tr(db.BUGUN[:7])} için henüz satış faturası kesilmemiş."
+    if k["yil_sonu"] and re.search(r"yıl sonu|sene sonu|tahmin|olur|olacak|beklen", s):
+        metin += (f"\n\nYıl sonu tahmini: **{tl(k['yil_sonu']['satis'])}** (kalan günler "
+                  f"{', '.join(donem_tr(a).split()[0] for a in k['taban_aylar'])} aylarının ortalamasıyla).")
+    metin += " Müşteri bazında dağılım panelin **Cariler** sekmesinde."
+    return {"cevap": metin, "kaynaklar": [f"analiz: ciro {yil}"], "satirlar": list(aylar.values()), "yontem": "analiz"}
+
+
+def tahsil_edilen_cevabi(firma_id, soru):
+    """Ödemesi alınmış (tahsil edilmiş) satış faturaları. 'Ödemesi yapılan/ödenmiş faturalar' belirsizdir (bizim
+    ödediğimiz alış faturaları da olabilir): satış ve tahsil açıkça geçmiyorsa alış faturaları da gösterilir."""
+    from app import db
+    from app.kayit import tarih_tr, tl
+    s = _kucuk(soru)
+    con = db.baglan()
+    try:
+        tahsil = [dict(r) for r in con.execute(
+            "SELECT id, karsi_taraf, tarih, vade_tarihi, odeme_tarihi, tutar_tl FROM faturalar WHERE firma_id = ? "
+            "AND tip = 'Satış' AND odeme_tarihi IS NOT NULL AND odeme_tarihi <= ? ORDER BY odeme_tarihi DESC",
+            (firma_id, db.BUGUN))]
+        alis = [dict(r) for r in con.execute(
+            "SELECT id, karsi_taraf, tarih, tutar_tl FROM faturalar WHERE firma_id = ? AND tip = 'Alış' AND tarih <= ? "
+            "ORDER BY tarih DESC", (firma_id, db.BUGUN))]
+    finally:
+        con.close()
+    if not tahsil:
+        metin = "Ödemesi alınmış (tahsil edilmiş) satış faturanız kayıtlarda yok."
+    else:
+        def gun(f):
+            if not f["vade_tarihi"]:
+                return ""
+            from datetime import date
+            fark = (date.fromisoformat(f["odeme_tarihi"]) - date.fromisoformat(f["vade_tarihi"])).days
+            return f" — vadeden {fark} gün sonra" if fark > 0 else " — vadesinde"
+        n = 10
+        metin = (f"Ödemesi alınmış (tahsil edilmiş) **{len(tahsil)} satış faturanız** var, toplam "
+                 f"**{tl(round(sum(f['tutar_tl'] for f in tahsil), 2))}**. "
+                 + ("En son tahsil edilenler:" if len(tahsil) > n else "Tahsil gününe göre:") + "\n\n"
+                 + "\n".join(f"- {tarih_tr(f['odeme_tarihi'])} · **{f['karsi_taraf']}** · {f['id']}: {tl(f['tutar_tl'])} "
+                             f"(fatura {tarih_tr(f['tarih'])}{gun(f)})" for f in tahsil[:n])
+                 + (f"\n\n… ve {len(tahsil) - n} fatura daha. Ay ay görmek için örneğin “Kasımda tahsil edilen "
+                    "faturalar” diye sorabilirsiniz." if len(tahsil) > n else ""))
+    if alis and not re.search(r"satış|tahsil|alınan|alınmış|gelen|gelmiş|müşteri", s):
+        metin += (f"\n\nSatıcılardan aldığınız **{len(alis)} alış faturası** da kayıtlarda fatura tarihinde ödenmiş "
+                  f"sayılır, toplam {tl(round(sum(a['tutar_tl'] for a in alis), 2))}.")
+    metin += " Tahsil edilmemiş faturalar için panelin **Alacaklar** sekmesine bakabilirsiniz."
+    return {"cevap": metin, "kaynaklar": [f["id"] for f in tahsil[:10]] or ["analiz: alacaklar"],
+            "satirlar": tahsil, "yontem": "analiz"}
+
+
 def analiz_cevabi(soru, firma_id, sorgu, parametreler):
+    if sorgu == "stok":
+        return stok_cevabi(firma_id)
+    if sorgu == "kar_zarar":
+        return kar_zarar_cevabi(firma_id, soru)
+    if sorgu == "ciro":
+        return ciro_cevabi(firma_id, soru)
+    if sorgu == "tahsil_edilen":
+        return tahsil_edilen_cevabi(firma_id, soru)
     if sorgu == "alacak":
         return alacak_cevabi(firma_id, soru)
     if sorgu == "saglik":

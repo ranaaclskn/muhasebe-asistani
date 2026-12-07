@@ -255,3 +255,105 @@ def senaryo(firma_id, satis_yuzde=0, alis_yuzde=0, personel_degisim=0, ay_sayisi
                          "kumulatif_mevcut": round(k_mevcut, 2), "kumulatif_senaryo": round(k_senaryo, 2)})
     return {"taban_aylar": taban_aylar, "birikmis": round(birikmis, 2), "calisan": calisan, "aylar": satirlar,
             "fark": round(k_senaryo - k_mevcut, 2)}
+
+
+# ---------- 6) Kâr-zarar (gelir tablosu özeti) ve ciro ----------
+# Kayıtlarda stok, amortisman, kasa/banka bakiyesi yok: bu tablo bir YÖNETİM ÖZETİDİR, resmî gelir tablosu değil.
+# Tahakkuk esası: satış/alış FATURA tarihine, personel maliyeti bordro DÖNEMİNE göre (tahsil/ödeme gününe göre değil).
+# KDV gelir ya da gider değildir (tahsil edilip devlete aktarılır); geçici vergi yıl sonu vergisinden mahsup edilen
+# bir peşin ödemedir: ikisi de "vergi öncesi kâr" hesabına girmez, ayrıca gösterilir.
+KAR_KALEMLERI = ("satis", "alis", "personel", "diger")
+
+
+def aylik_kar_kalemleri(firma_id, yil):
+    """{'2026-05': {'satis', 'satis_adet', 'alis', 'personel', 'diger', 'isveren_tahmini'}} — bugüne kadar
+    GERÇEKLEŞEN kayıtlar. Personel = brüt ücret + işveren SGK/işsizlik payı (app/bordro.py _maliyet_cevabi ile aynı
+    tanım: işveren payı = o dönemin SGK prim tahakkuku − bordrodaki işçi payları). Dönemin SGK tahakkuku henüz yoksa
+    işveren payı diğer dönemlerin ortalama oranıyla tahmin edilir. Diğer = kullanıcının eklediği planlı ÖDEMELER."""
+    db._firma_kontrol(firma_id)
+    bugun = db.BUGUN
+    aylar = {}
+
+    def ay(a):
+        return aylar.setdefault(a, {"satis": 0.0, "satis_adet": 0, "alis": 0.0, "personel": 0.0, "diger": 0.0,
+                                    "isveren_tahmini": False})
+    con = db.baglan()
+    try:
+        for r in con.execute("SELECT tip, tarih, tutar_tl FROM faturalar WHERE firma_id = ? AND tarih LIKE ? "
+                             "AND tarih <= ?", (firma_id, f"{yil}-%", bugun)):
+            m = ay(r["tarih"][:7])
+            if r["tip"] == "Satış":
+                m["satis"] += r["tutar_tl"]
+                m["satis_adet"] += 1
+            else:
+                m["alis"] += r["tutar_tl"]
+        bordro = [dict(r) for r in con.execute(
+            "SELECT donem, SUM(brut_tl) brut, SUM(sgk_isci_tl + issizlik_isci_tl) isci FROM bordrolar "
+            "WHERE firma_id = ? AND donem LIKE ? AND donem <= ? GROUP BY donem", (firma_id, f"{yil}-%", bugun[:7]))]
+        sgk = {r["donem"]: r["tutar_tl"] for r in con.execute(
+            "SELECT donem, tutar_tl FROM yukumlulukler WHERE firma_id = ? AND tur = 'SGK primi'", (firma_id,))}
+        for r in con.execute("SELECT tarih, tutar_tl FROM planli_islemler WHERE firma_id = ? AND yon = 'Gider' "
+                             "AND tarih LIKE ? AND tarih <= ?", (firma_id, f"{yil}-%", bugun)):
+            ay(r["tarih"][:7])["diger"] += r["tutar_tl"]
+    finally:
+        con.close()
+    oranlar = [(sgk[b["donem"]] - b["isci"]) / b["brut"] for b in bordro if b["donem"] in sgk and b["brut"]]
+    ort_oran = sum(oranlar) / len(oranlar) if oranlar else 0.0
+    for b in bordro:
+        m = ay(b["donem"])
+        if b["donem"] in sgk:
+            m["personel"] += b["brut"] + sgk[b["donem"]] - b["isci"]
+        else:
+            m["personel"] += b["brut"] * (1 + ort_oran)
+            m["isveren_tahmini"] = True
+    for m in aylar.values():
+        for k in KAR_KALEMLERI:
+            m[k] = round(m[k], 2)
+    return dict(sorted(aylar.items()))
+
+
+def _toplamlar(aylar):
+    t = {k: round(sum(m[k] for m in aylar), 2) for k in KAR_KALEMLERI}
+    t["net"] = round(t["satis"] - t["alis"] - t["personel"] - t["diger"], 2)
+    return t
+
+
+def kar_zarar(firma_id, yil=None):
+    """Yılbaşından bugüne kâr-zarar + (içinde bulunulan yılsa) yıl sonu tahmini.
+    Tahmin: kalan aylar (bu ayın kalanı dahil) için satış, alış ve personel = son 3 TAM ayın ortalaması; bu ay şimdiye
+    kadar gerçekleşen ortalamayı geçtiyse gerçekleşen alınır. Diğer giderler = yılın kalanına eklenmiş planlı ödemeler.
+    Planlı TAHSİLATLAR kâra eklenmez (nakit girişidir, çoğu zaten kesilmiş bir faturanın parasıdır)."""
+    bu = db.BUGUN[:7]
+    yil = str(yil or db.BUGUN[:4])
+    aylar = aylik_kar_kalemleri(firma_id, yil)
+    gercek = _toplamlar(list(aylar.values()))
+    sonuc = {"yil": yil, "aylar": aylar, "gercek": gercek, "ilk_ay": next(iter(aylar), None),
+             "son_ay": next(reversed(aylar), None), "yil_sonu": None, "taban_aylar": [], "planli_gelir_kalan": 0.0,
+             "isveren_tahmini": any(m["isveren_tahmini"] for m in aylar.values())}
+    con = db.baglan()
+    try:
+        sonuc["gecici_vergi"] = round(con.execute(
+            "SELECT COALESCE(SUM(tutar_tl), 0) FROM yukumlulukler WHERE firma_id = ? AND tur = 'Geçici vergi' "
+            "AND donem LIKE ?", (firma_id, f"{yil}%")).fetchone()[0], 2)
+        if yil == db.BUGUN[:4]:
+            kalan_planli = [dict(r) for r in con.execute(
+                "SELECT yon, tutar_tl FROM planli_islemler WHERE firma_id = ? AND tarih > ? AND tarih LIKE ?",
+                (firma_id, db.BUGUN, f"{yil}-%"))]
+    finally:
+        con.close()
+    if yil != db.BUGUN[:4] or not aylar:
+        return sonuc
+    tum = {**aylik_kar_kalemleri(firma_id, str(int(yil) - 1)), **aylar}  # Ocak'ta taban geçen yıldan gelir
+    taban = [_ay_ekle(bu, -i) for i in (3, 2, 1)]
+    taban_var = [a for a in taban if a in tum]
+    ort = {k: (sum(tum[a][k] for a in taban_var) / len(taban_var) if taban_var else 0.0)
+           for k in ("satis", "alis", "personel")}
+    kalan_ay = 12 - int(bu[5:7])  # bu aydan sonra yıl sonuna kadar
+    bu_ay = aylar.get(bu, {"satis": 0.0, "alis": 0.0, "personel": 0.0})
+    ek = {k: max(0.0, ort[k] - bu_ay[k]) + ort[k] * kalan_ay for k in ("satis", "alis", "personel")}
+    ek["diger"] = sum(p["tutar_tl"] for p in kalan_planli if p["yon"] == "Gider")
+    yil_sonu = {k: round(gercek[k] + ek[k], 2) for k in KAR_KALEMLERI}
+    yil_sonu["net"] = round(yil_sonu["satis"] - yil_sonu["alis"] - yil_sonu["personel"] - yil_sonu["diger"], 2)
+    sonuc.update(yil_sonu=yil_sonu, taban_aylar=taban_var, ortalama={k: round(v, 2) for k, v in ort.items()},
+                 planli_gelir_kalan=round(sum(p["tutar_tl"] for p in kalan_planli if p["yon"] == "Gelir"), 2))
+    return sonuc
