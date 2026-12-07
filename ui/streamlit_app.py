@@ -34,7 +34,7 @@ from ui.grafik import PENCERELER, aylik_tablo, gider_dagilimi, grafik, kisa_tl  
 from ui.tablolar import ay_etiketi, excel_raporu, hareket_tablosu, nakit_html, portfoy_html  # noqa: E402
 from ui.amblem import PNG_YOLU, amblem_svg  # noqa: E402
 
-st.set_page_config(page_title="Paynora · Yerel Muhasebe Asistanı", page_icon=str(PNG_YOLU), layout="wide",
+st.set_page_config(page_title="Paynora · Firmanıza Özel Muhasebe Asistanı", page_icon=str(PNG_YOLU), layout="wide",
                    initial_sidebar_state="expanded")
 
 # (düğme yazısı, asistana giden soru): kısa yazılar yazma alanının üstüne iki satırda sığar
@@ -399,7 +399,7 @@ def giris_ekrani():
     """Kurumsal giriş ekranı: üstte lacivert şerit (logo + ad), altı açık gri; giriş kartı ortada ve şeridin
     üstüne biner; kartın altında kısa bilgi. (Tamamen lacivert sayfa ağır duruyordu.)"""
     html(f'<div class="giris-ust-marka">{amblem_svg(56, "pyn-giris")}<div><b>Paynora</b>'
-         '<em>Yerel Muhasebe Asistanı</em>'
+         '<em>Firmanıza Özel Muhasebe Asistanı</em>'
          '<span>Yapay zekâ bu bilgisayarda çalışır; verileriniz dışarı çıkmaz.</span></div></div>')
     with st.container(key="giris_kart"):
         html('<div class="giris-baslik">Tekrar hoş geldiniz</div>'
@@ -1337,7 +1337,7 @@ def muhasebeci_paneli(k):
 def yan_menu(k):
     with st.sidebar:
         html(f'<div class="yan-logo">{amblem_svg(38, "pyn-yan")}<div><div class="ad">Paynora</div>'
-             '<div class="alt">Yerel muhasebe asistanı</div></div></div>')
+             '<div class="alt">Firmanıza özel muhasebe asistanı</div></div></div>')
         html('<div class="yan-bolum">Kullanıcı</div>'
              f'<div class="yan-satir"><span class="d" style="text-align:left">{escape(k["ad"])}</span></div>'
              f'<div class="yan-satir"><span class="s">{escape(k["eposta"])}</span></div>'

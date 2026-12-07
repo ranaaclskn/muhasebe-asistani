@@ -88,13 +88,13 @@ def _talep_epostasi(g, talep):
         konu = f"Talep #{g['talep_id']}: {ek[0]}"
         metin = (f"Merhaba,\n\nMuhasebecinizin onayıyla talep ettiğiniz belge ektedir.\n\n"
                  f"Talep: {ozet}\nTalep no: #{g['talep_id']}\nFirma: {unvan}\n\n"
-                 "Bu e-posta Paynora (yerel muhasebe asistanı) tarafından otomatik gönderilmiştir.")
+                 "Bu e-posta Paynora (firmanıza özel muhasebe asistanı) tarafından otomatik gönderilmiştir.")
     else:  # görüşme talebi gibi eki olmayan talepler: onay bildirimi
         konu = f"Talep #{g['talep_id']} onaylandı"
         metin = (f"Merhaba,\n\nTalebiniz muhasebeciniz tarafından onaylandı.\n\n"
                  f"Talep: {ozet}\nTalep no: #{g['talep_id']}\nFirma: {unvan}\n\n"
                  "Muhasebeciniz en kısa sürede sizinle iletişime geçecek.\n\n"
-                 "Bu e-posta Paynora (yerel muhasebe asistanı) tarafından otomatik gönderilmiştir.")
+                 "Bu e-posta Paynora (firmanıza özel muhasebe asistanı) tarafından otomatik gönderilmiştir.")
     veri = {"talep_id": str(g["talep_id"]), "firma": unvan, "eposta": eposta, "konu": konu, "metin": metin}
     return veri, ek
 
@@ -191,7 +191,7 @@ def hatirlatma_metni(firma_id, odemeler):
     return (f"Merhaba,\n\n{unvan} için yaklaşan ve geciken ödemeleriniz:\n\n" + "\n".join(satirlar)
             + f"\n\nToplam: {toplam}\n\nGeciken ödemelere gecikme zammı uygulanır; ayrıntı için asistana "
               "“gecikmiş ödemelerimin faizi ne kadar?” diye sorabilirsiniz.\n\n"
-              "Bu e-posta Paynora (yerel muhasebe asistanı) tarafından otomatik gönderilmiştir.")
+              "Bu e-posta Paynora (firmanıza özel muhasebe asistanı) tarafından otomatik gönderilmiştir.")
 
 
 def hatirlatma_gonder(firma_id, gun=3):
@@ -237,7 +237,7 @@ def aylik_rapor_gonder(firma_id, ay=None):
              f"- Finansal sağlık puanı: {g['puan']} / 100 ({g['etiket']})\n"
              + (f"\nDikkat edilmesi gerekenler:\n" + "\n".join(f"- {u['baslik']}" for u in onemli) + "\n"
                 if onemli else "\nÖnemli bir uyarı yok.\n")
-             + "\nRakamlar kayıtlardan hesaplanmıştır. Bu e-posta Paynora (yerel muhasebe asistanı) tarafından "
+             + "\nRakamlar kayıtlardan hesaplanmıştır. Bu e-posta Paynora (firmanıza özel muhasebe asistanı) tarafından "
                "otomatik gönderilmiştir.")
     veri = {"firma_id": firma_id, "eposta": eposta, "cc": muhasebeci_epostasi() or "",
             "konu": f"{v['ay_adi']} aylık rapor · {v['unvan']}", "metin": metin}

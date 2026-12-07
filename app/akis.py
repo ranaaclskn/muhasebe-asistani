@@ -60,7 +60,7 @@ def yardim_sorusu(soru):
     return bool(re.search(_ASISTANA, s)) or not re.search(_FINANS, s)
 
 
-YARDIM_CEVABI = """Ben **Paynora**, firmanızın yerel muhasebe asistanıyım. Vergi, prim, fatura, maaş ve nakit kayıtlarınıza bakarak Türkçe \
+YARDIM_CEVABI = """Ben **Paynora**, firmanıza özel muhasebe asistanıyım. Vergi, prim, fatura, maaş ve nakit kayıtlarınıza bakarak Türkçe \
 sorularınızı cevaplarım; her cevabın altında kaynağını gösteririm. Rakamları yapay zekâ uydurmaz, kayıtlarınızdan \
 hesaplanır. Her şey bu bilgisayarda çalışır.
 
