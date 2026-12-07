@@ -119,7 +119,7 @@ def test_kayit_dagiticisi_analiz_sorgularini_cevaplar():
     ("yıl sonu kar zarar blançosu", "kar_zarar"), ("bu yıl ne kadar kâr ettim", "kar_zarar"),
     ("zarar ediyor muyum", "kar_zarar"), ("gelir tablomu göster", "kar_zarar"), ("karzarar", "kar_zarar"),
     ("ekim ayı kâr zarar", "kar_zarar"), ("bilançomu çıkar", "kar_zarar"),
-    ("aylık toplam ciro ne kadar", "ciro"), ("satış faturalarım ne kadar", "ciro"), ("yıllık hasılat", "ciro"), ("ne kadar satış yaptım bu sene", "ciro"),
+    ("aylık toplam ciro ne kadar", "ciro"), ("satış faturalarım ne kadar", "ciro"), ("en çok satış yaptığım ay hangisi", "ciro"), ("toplam gelirim ne kadar", "ciro"), ("elimde ne kadar mal var", "stok"), ("ödemesini yapmadığım var mı", "odenmemisler"), ("ödemediğim vergi var mı", "odenmemisler"), ("yıllık hasılat", "ciro"), ("ne kadar satış yaptım bu sene", "ciro"),
     ("ödemesi alınan faturalar neler", "tahsil_edilen"), ("ödemesi yapılmış faturalar neler", "tahsil_edilen"),
     ("tahsil edilen faturalarım", "tahsil_edilen"), ("ödemesi alınmamış faturalar", "alacak"), ("vadesi geçmiş alacağım var mı", "alacak"),
 ])
@@ -202,3 +202,11 @@ def test_vadesi_gecen_sorusunda_once_vadesi_gecenler():
     c = cevapla_kayit("vadesi geçen tahsilatlarım", "F001", analiz_kalibi("vadesi geçen tahsilatlarım"))["cevap"]
     ilk = c.split("\n")[0]
     assert _tl_metin(o["vadesi_gecen_tutar"]) in ilk and _tl_metin(o["acik_tutar"]) not in ilk
+
+
+def test_bu_ay_satis_yokken_zarar_denmez(monkeypatch):
+    monkeypatch.setattr(db, "BUGUN", "2026-12-07")  # Aralık: henüz satış faturası yok
+    monkeypatch.setattr("app.niyet.BUGUN", "2026-12-07")  # "bu ay" çözümü de aynı günü görsün
+    soru = "bu ay kârda mıyım"
+    c = cevapla_kayit(soru, "F001", analiz_kalibi(soru))["cevap"]
+    assert "yanıltıcı" in c and "Kasım 2026" in c and "zarar: " not in c.lower()

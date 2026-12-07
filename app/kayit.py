@@ -737,6 +737,13 @@ def cevapla_kayit(soru, firma_id, niyet):
             gec = (f", vadesi geçen {tl(o['vadesi_gecen_tutar'])}" if o["vadesi_gecen_adet"] else "")
             sonuc = {**sonuc, "cevap": sonuc["cevap"] + f"\n\nAyrıca tahsil edilmemiş **{o['acik_adet']} satış faturanız** "
                      f"var: **{tl(o['acik_tutar'])}**{gec}. Ayrıntı: panelin **Alacaklar** sekmesi."}
+            # "Vadesi yaklaşan tahsilatlar": yalnız toplamı söylemek, en yakın tarihli faturaları gizliyordu (7 Ara)
+            from app.alacak import acik_alacaklar
+            yakin = sorted((a for a in acik_alacaklar(firma_id) if a["gecikme_gun"] <= 0), key=lambda a: a["vade"])
+            if yakin:
+                sonuc = {**sonuc, "cevap": sonuc["cevap"] + f"\n\nVadesi henüz gelmemiş {len(yakin)} fatura (en yakın "
+                         "vade başta):\n" + "\n".join(f"- {tarih_tr(a['vade'])} · {a['musteri']} · {a['id']}: "
+                                                     f"{tl(a['tutar'])}" for a in yakin[:8])}
     return sonuc
 
 

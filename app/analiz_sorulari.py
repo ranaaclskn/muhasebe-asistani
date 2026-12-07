@@ -36,7 +36,7 @@ MUSTERI_ODEME = r"kaç günde|ne kadar sürede|geç öd|zamanında öd|ödemiyor
 KISIDEN_ALACAK = r"\w+'?(?:ten|tan|den|dan)\s+(?:\w+\s+){0,2}(?:alacağ|alaca[kğ]ım|alacak)"
 # STOK: kayıtlarda stok/envanter YOK. Model "yıl sonu ne kadar stok kalacak"ı beklenen tahsilatlara gönderiyordu
 # (yanlış ama doğru görünen cevap); kod yakalar ve kaydın olmadığını söyler. ("depo kirası" stok değildir.)
-STOK = (r"\bstok|envanter|mal mevcud|(?:elde|elim|elimiz)\w* (?:kalan |olan )?(?:mal|ürün)|"
+STOK = (r"\bstok|envanter|mal mevcud|(?:elde|elim|elimiz)\w* (?:\w+ ){0,2}(?:mal|ürün)\b|"
         r"depo(?:da|mda|muzda|daki)\b|kaç (?:ürün|mal|adet)\w* kal")
 # KÂR-ZARAR / BİLANÇO: model "kâr zarar bilançosu"nu kapsam dışı sanıp reddediyordu. "Kâr marjı / kârlılık"
 # finansal sağlık kalıbında kalır (yukarıda); "prime esas kazanç" beyanname sorusudur (kazanç kelimesi yok).
@@ -47,7 +47,9 @@ ZARAR = r"\bzarar\w*"
 # satış soruları ("Kasım satışlarımız ne kadar") ayın fatura listesinde kalır (niyet._fatura_kalibi).
 CIRO = (r"\bciro|hasılat|satış(?:lar|ları|larım|larımız|ımız|ım)?\s+(?:\w+\s+)?(?:toplam|tutar|ne kadar|kaç\b)|"
         r"toplam satış|(?:aylık|yıllık|ortalama|bu yılki?|bu seneki?|geçen yılki?)\s+(?:\w+\s+)?satış|ne kadar satış|"
-        r"satış gelir|\bsatışlarım(?:ız)?\b")
+        r"satış gelir|\bsatışlarım(?:ız)?\b|"
+        r"en (?:çok|fazla|yüksek|iyi|az|düşük|kötü) (?:\w+ )?satış\w* (?:\w+ )?ay(?:ı|lar|ım)?\b|"
+        r"hangi ay\w* (?:\w+ )?(?:satış|ciro)|\bgelir(?:im|imiz|lerim|lerimiz)\b(?!.*(?:vergi|gider))")
 # ÖDEMESİ ALINAN (tahsil edilmiş) faturalar: model "kayıtlarınızda yok" diyordu. Ay adı geçerse ("kasımda tahsil
 # edilen") o ayın tahsilatı (tahsilat_ay) cevaplar. Olumsuzlar ("alınmamış", "edilmemiş") bu kalıba uymaz.
 TAHSIL_EDILEN = (r"(?:ödemesi|parası|bedeli|tahsilatı)\s+(?:alınan|alınmış|yapılan|yapılmış|gelen|gelmiş|tahsil edilen|"
@@ -416,9 +418,24 @@ def kar_zarar_cevabi(firma_id, soru):
     kaynaklar = [f"analiz: kâr-zarar {yil}"]
     if ay:  # tek ay
         m = k["aylar"].get(ay)
+        if not m and ay >= db.BUGUN[:7]:
+            m = {"satis": 0.0, "satis_adet": 0, "alis": 0.0, "personel": 0.0, "diger": 0.0, "isveren_tahmini": False}
         if not m:
             return {"cevap": f"{donem_tr(ay)} için satış, alış ya da bordro kaydınız yok; kâr-zarar hesaplanamadı.",
                     "kaynaklar": [], "satirlar": [], "yontem": "analiz"}
+        if ay >= db.BUGUN[:7] and not m["satis"]:  # biten ay değil, satış da yok: "zarar" demek yanıltır
+            gecen = max((a for a in k["aylar"] if a < db.BUGUN[:7]), default=None)
+            metin = (f"{donem_tr(ay)} henüz bitmedi ve bu ay için satış faturası kesilmemiş; şu an kâr-zarar "
+                     "hesaplamak yanıltıcı olur.")
+            if gecen:
+                g = k["aylar"][gecen]
+                gnet = round(g["satis"] - g["alis"] - g["personel"] - g["diger"], 2)
+                metin += (f" Son tamamlanan ay **{donem_tr(gecen)}**: satışlar {tl(g['satis'])}, vergi öncesi "
+                          f"**{'kâr' if gnet >= 0 else 'zarar'} {_tl(gnet)}**.")
+            if k["yil_sonu"]:
+                metin += (f"\n\n{yil} yılı bugüne kadar vergi öncesi {_tl(k['gercek']['net'])}; yıl sonu tahmini "
+                          f"{_tl(k['yil_sonu']['net'])}. Ayrıntı için “Bu yıl kâr zarar durumum” diye sorabilirsiniz.")
+            return {"cevap": metin, "kaynaklar": kaynaklar, "satirlar": [m], "yontem": "analiz"}
         net = round(m["satis"] - m["alis"] - m["personel"] - m["diger"], 2)
         metin = (f"**{donem_tr(ay)} kâr-zarar özeti**" + (" (ay henüz bitmedi, bugüne kadar)" if ay >= db.BUGUN[:7] else "")
                  + f":\n\n- Satışlar ({m['satis_adet']} fatura): {tl(m['satis'])}\n- Alışlar (satıcı faturaları): "
@@ -517,6 +534,18 @@ def ciro_cevabi(firma_id, soru):
         en_d = min(tam, key=lambda a: tam[a]["satis"])
         metin += (f". Aylık ortalama **{tl(round(ort, 2))}** ({len(tam)} tamamlanmış ay); en yüksek "
                   f"{donem_tr(en_y)}, en düşük {donem_tr(en_d)}.")
+    tam_liste = sorted(tam)
+    if len(tam_liste) >= 6:
+        son3, onc3 = tam_liste[-3:], tam_liste[-6:-3]
+        a, b = sum(tam[x]["satis"] for x in son3), sum(tam[x]["satis"] for x in onc3)
+        if b:
+            fark = (a - b) / b
+
+            def ad(xs):
+                return f"{donem_tr(xs[0]).split()[0]}–{donem_tr(xs[-1]).split()[0]}"
+            metin += (f"\n\nEğilim: son 3 ay ({ad(son3)}) {tl(round(a, 2))}, önceki 3 ay ({ad(onc3)}) {tl(round(b, 2))} — "
+                      + (f"**%{abs(fark) * 100:.0f} artış**." if fark > 0.005 else
+                         f"**%{abs(fark) * 100:.0f} düşüş**." if fark < -0.005 else "aynı seviyede."))
     if yil == db.BUGUN[:4] and db.BUGUN[:7] not in aylar:
         metin += f"\n\n{donem_tr(db.BUGUN[:7])} için henüz satış faturası kesilmemiş."
     if k["yil_sonu"] and re.search(r"yıl sonu|sene sonu|tahmin|olur|olacak|beklen", s):

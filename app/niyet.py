@@ -648,7 +648,10 @@ def _ayin_gunu(s):
 def _borc_kalibi(s):
     """'toplam ne kadar borcumuz var', 'borçlarım ne kadar', 'ödenmemiş vergilerim'. Ay belirtilmemiş olmalı;
     gecikme/faiz soruları ve müşterinin BİZE borcu (alacak, analiz kolu) buraya girmez."""
-    return bool(re.search(r"\bbor[cç]\w*|ödenmemiş", s)
+    # "ödemesini yapmadığım var mı", "ödemediğim vergi" da borçtur (7 Ara: model belgeye gönderip SSS'den uyduruyordu)
+    return bool(re.search(r"\bbor[cç]\w*|ödenmemiş|ödenmeyen|ödenmedi|ödemediğ\w*|ödemedik\w*|"
+                          r"ödeme\w*\s+(?:\w+\s+)?(?:yapmadığ|yapmadık|yapılmamış|yapılmayan|yapılmadı)\w*|"
+                          r"yapmadığ\w* (?:\w+ )?ödeme|ödemesi kal\w*|ödemem kal\w*|ödenecek kal\w*", s)
                 and re.search(r"toplam|ne kadar|kaç|neler|hangi|var mı|tüm|hepsi|listele|göster", s)
                 and not re.search(r"gecik|vadesi geç|faiz|zam\b|zammı|ceza|müşteri|borçlu|bana borc|alacak", s)
                 and not _soru_ayi(s))
