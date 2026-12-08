@@ -295,15 +295,32 @@ st.markdown("""
     -webkit-mask-size:100% 100%; mask-size:100% 100%; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; }
 .stApp:has(.st-key-giris_kart) [data-testid="stAppViewContainer"] { z-index:1; }
 .stApp:has(.st-key-giris_kart) .block-container { padding-top:max(6vh, 2rem); max-width:540px; }
-.giris-ust-marka { display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:26px; }
-.giris-ust-marka b { display:block; color:#fff; font-size:1.3rem; font-weight:800; letter-spacing:-.01em; line-height:1.2; }
-.giris-ust-marka em { display:block; font-style:normal; color:#5eead4; font-size:.86rem; font-weight:700;
-                      letter-spacing:.02em; }
-.giris-ust-marka span { display:block; color:#b6c6d9; font-size:.78rem; margin-top:1px; }
+/* Marka bloğu (sunum için büyütüldü): büyük amblem + arkasında turkuaz ışıma, degrade "Paynora",
+   turkuaz alt başlık, kilit simgeli "hap" içinde gizlilik notu. Dar ekranda alt alta ortalanır. */
+.giris-ust-marka { display:flex; align-items:center; justify-content:center; gap:22px; margin:4px 0 34px; }
+.giris-ust-marka .marka-amblem { position:relative; flex:0 0 auto; display:flex; }
+.giris-ust-marka .marka-amblem::before { content:""; position:absolute; inset:-26px; border-radius:50%; z-index:0;
+    background:radial-gradient(closest-side, rgba(45,212,191,.55), rgba(45,212,191,.18) 55%, rgba(45,212,191,0)); }
+.giris-ust-marka .marka-amblem svg { position:relative; z-index:1; }
+.giris-ust-marka b { display:table; font-size:2.6rem; font-weight:800; letter-spacing:-.025em; line-height:1.05;
+    background:linear-gradient(100deg, #ffffff 0%, #ffffff 35%, #5eead4 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+.giris-ust-marka em { display:block; font-style:normal; color:#5eead4; font-size:1.08rem; font-weight:700;
+                      letter-spacing:.015em; margin-top:4px; }
+.giris-ust-marka span { display:inline-flex; align-items:center; gap:7px; margin-top:11px; padding:5px 13px 5px 10px;
+    color:#d5e2f0; font-size:.84rem; border-radius:999px; background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.16); backdrop-filter:blur(4px); }
+.giris-ust-marka span svg { flex:0 0 auto; color:#5eead4; filter:none; }
+/* Blok, 540px'lik giriş sütunundan geniş: ortalanıp taşabilsin (yazı kapsülü tek satır kalsın) */
+.giris-ust-marka { width:min(680px, calc(100vw - 32px)); margin-left:50%; translate:-50% 0; }
+@media (max-width:560px) {
+    .giris-ust-marka { flex-direction:column; text-align:center; gap:14px; }
+    .giris-ust-marka b { font-size:2.2rem; margin:0 auto; }
+}
 .giris-ust-marka svg, .sohbet-bas svg, .yan-logo svg { flex:0 0 auto; filter:drop-shadow(0 6px 14px rgba(0,0,0,.22)); }
 /* Koyu zeminde amblem kaybolmasın: ince beyaz hale (köşe yarıçapı = boyutun 16/64'ü) */
-.giris-ust-marka svg { border-radius:14px; filter:none;
-    box-shadow:0 0 0 1.5px rgba(255,255,255,.35), 0 10px 24px rgba(0,0,0,.35); }
+.giris-ust-marka .marka-amblem svg { border-radius:21px; filter:none;
+    box-shadow:0 0 0 2px rgba(255,255,255,.35), 0 14px 32px rgba(0,0,0,.4); }
 .yan-logo svg { border-radius:9.5px; filter:none;
     box-shadow:0 0 0 1.5px rgba(255,255,255,.3), 0 6px 14px rgba(0,0,0,.35); }
 .giris-bilgi { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 18px; margin-top:22px; }
@@ -398,9 +415,12 @@ def demo_doldur(eposta):
 def giris_ekrani():
     """Kurumsal giriş ekranı: üstte lacivert şerit (logo + ad), altı açık gri; giriş kartı ortada ve şeridin
     üstüne biner; kartın altında kısa bilgi. (Tamamen lacivert sayfa ağır duruyordu.)"""
-    html(f'<div class="giris-ust-marka">{amblem_svg(56, "pyn-giris")}<div><b>Paynora</b>'
+    kilit = ('<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" '
+             'stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2.5"/>'
+             '<path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>')
+    html(f'<div class="giris-ust-marka"><div class="marka-amblem">{amblem_svg(84, "pyn-giris")}</div><div><b>Paynora</b>'
          '<em>Firmanıza Özel Muhasebe Asistanı</em>'
-         '<span>Yapay zekâ bu bilgisayarda çalışır; verileriniz dışarı çıkmaz.</span></div></div>')
+         f'<span>{kilit}Yapay zekâ bu bilgisayarda çalışır; verileriniz dışarı çıkmaz.</span></div></div>')
     with st.container(key="giris_kart"):
         html('<div class="giris-baslik">Tekrar hoş geldiniz</div>'
              '<div class="giris-alt">Firma ya da muhasebeci hesabınızla giriş yapın.</div>')
