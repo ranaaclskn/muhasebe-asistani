@@ -164,6 +164,14 @@ st.markdown("""
     height:max(160px, calc(100vh - 712px)) !important; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-tablo_ekstre) { flex:0 0 max(150px, calc(100vh - 676px)) !important;
     height:max(150px, calc(100vh - 676px)) !important; }
+/* Planlı kayıtlar: üstte form şeridi, altta tablo (yükseklik pencereye göre) */
+.st-key-planli_form_kart { background:linear-gradient(180deg, #f3fbfa, #f7f9fc); border:1px solid #d5efeb;
+    border-radius:12px; padding:14px 18px 6px !important; margin-bottom:6px; }
+.planli-form-bas { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.planli-form-bas b { color:var(--ink); font-size:1.02rem; }
+.planli-form-bas .aciklama { color:var(--muted); font-size:.84rem; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_planli) { flex:0 0 max(150px, calc(100vh - 618px)) !important;
+    height:max(150px, calc(100vh - 618px)) !important; }
 /* Genel bakış sağ sütun (Uyarılar / Yaklaşanlar sekmeleri) asistan kartıyla aynı boyda; içerik kendi içinde kayar */
 .st-key-sag_sekmeler [role="tabpanel"] { height:max(425px, calc(100vh - 416px)); overflow-y:auto; overflow-x:hidden;
     padding-right:4px; }
@@ -499,17 +507,29 @@ def giris_ekrani():
 
 
 # ---------- 2a) KULLANICININ KENDİ EKLEDİĞİ PLANLI ÖDEME / TAHSİLATLAR ----------
-def planli_formu(k, firma_id, anahtar):
+def planli_formu(k, firma_id, anahtar, yatay=False):
     """Planlı ödeme/tahsilat formu (sekmede ve 'Planlı kayıt ekle' penceresinde aynı form).
+    yatay=True (Planlı kayıtlar sekmesi): tür üstte, alanlar ve düğme tek satırda.
     Doğrulama db.planli_islem_ekle'de; sonuç mesajı bir sonraki çizimde gösterilir. Eklendiyse True."""
     with st.form(anahtar, clear_on_submit=True, border=False):
-        yon = st.radio("Tür", list(YONLER), format_func=YONLER.get, horizontal=True)
-        c1, c2 = st.columns(2)
-        tarih = c1.date_input("Tarih", value=date.fromisoformat(BUGUN), format="DD.MM.YYYY")
-        tutar = c2.number_input("Tutar (TL)", min_value=0.0, step=100.0, format="%.2f")
-        aciklama = st.text_input("Açıklama", placeholder="ör. Aralık kirası, X müşterisi faturası")
-        karsi = st.text_input("Karşı taraf (isteğe bağlı)", placeholder="ör. Ev sahibi, ABC Ltd.")
-        if st.form_submit_button("Kaydı ekle", type="primary", icon=":material/add:"):
+        yon = st.radio("Tür", list(YONLER), format_func=YONLER.get, horizontal=True,
+                       label_visibility="collapsed" if yatay else "visible")
+        if yatay:
+            c1, c2, c3, c4, c5 = st.columns([1, 1, 2, 1.6, 0.95], vertical_alignment="bottom")
+            tarih = c1.date_input("Tarih", value=date.fromisoformat(BUGUN), format="DD.MM.YYYY")
+            tutar = c2.number_input("Tutar (TL)", min_value=0.0, step=100.0, format="%.2f")
+            aciklama = c3.text_input("Açıklama", placeholder="ör. Aralık kirası, X müşterisi faturası")
+            karsi = c4.text_input("Karşı taraf (isteğe bağlı)", placeholder="ör. Ev sahibi, ABC Ltd.")
+            dugme = c5
+        else:
+            c1, c2 = st.columns(2)
+            tarih = c1.date_input("Tarih", value=date.fromisoformat(BUGUN), format="DD.MM.YYYY")
+            tutar = c2.number_input("Tutar (TL)", min_value=0.0, step=100.0, format="%.2f")
+            aciklama = st.text_input("Açıklama", placeholder="ör. Aralık kirası, X müşterisi faturası")
+            karsi = st.text_input("Karşı taraf (isteğe bağlı)", placeholder="ör. Ev sahibi, ABC Ltd.")
+            dugme = st
+        if dugme.form_submit_button("Kaydı ekle", type="primary", icon=":material/add:", width="stretch" if yatay
+                                    else "content"):
             try:
                 no = planli_islem_ekle(firma_id, k["id"], yon, tarih.isoformat(), tutar, aciklama, karsi)
                 st.session_state.planli_mesaj = ("success", f"Planlı kayıt eklendi (#{no}): {tarih.strftime('%d.%m.%Y')}"
@@ -545,31 +565,36 @@ def planli_bolumu(k, firma_id, salt_okunur=False):
         else:
             st.caption("Firma henüz planlı kayıt eklememiş.")
         return
-    sol, sag = st.columns([1, 1.6], gap="large")
-    with sol:
-        html('<div class="bolum-etiket">Yeni kayıt</div>')
-        if planli_formu(k, firma_id, "planli_ekle"):
+    # Üstte yeni kayıt formu (açık zeminli şerit, alanlar tek satırda), altta kayıtlar tablosu
+    with st.container(key="planli_form_kart"):
+        html('<div class="planli-form-bas"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#14b8a6" '
+             'stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v9M7.5 12h9"/>'
+             '</svg>'
+             '<b>Yeni planlı kayıt</b><span class="aciklama">Kira, kredi taksiti, müşteriden beklenen ödeme… '
+             'Eklediğiniz kayıt grafikte, yaklaşanlarda ve asistanın cevaplarında yer alır.</span></div>')
+        if planli_formu(k, firma_id, "planli_ekle", yatay=True):
             st.rerun()
-    with sag:
-        html('<div class="bolum-etiket">Kayıtlarım</div>')
-        kayitlar = planli_islemler(firma_id)
-        if not kayitlar:
-            st.caption("Henüz kayıt eklemediniz.")
-            return
-        df = pd.DataFrame([{"No": r["id"], "Tür": YONLER[r["yon"]], "Tarih": tarih_tr(r["tarih"]),
-                            "Tutar": tl(r["tutar_tl"]), "Açıklama": r["aciklama"],
-                            "Karşı taraf": r["karsi_taraf"] or ""} for r in kayitlar])
-        st.dataframe(df, hide_index=True, width="stretch")
-        c1, c2, c3 = st.columns([3, 1, 1], vertical_alignment="bottom")
-        sec = c1.selectbox("Silinecek kayıt", [r["id"] for r in kayitlar],
-                           format_func=lambda i: next(f"#{r['id']} · {tarih_tr(r['tarih'])} · {r['aciklama']}"
-                                                      for r in kayitlar if r["id"] == i))
-        if c2.button("Sil", icon=":material/delete:", width="stretch"):
-            planli_islem_sil(sec, firma_id)  # yalnızca kendi firmasının kaydı silinir
-            st.session_state.planli_mesaj = ("success", f"Planlı kayıt #{sec} silindi.")
-            st.rerun()
-        with c3:
-            csv_indir(df, "planli_kayitlar.csv", "CSV")
+    kayitlar = planli_islemler(firma_id)
+    html(f'<div class="bolum-etiket">Kayıtlarım{f" · {len(kayitlar)}" if kayitlar else ""}</div>')
+    if not kayitlar:
+        st.caption("Henüz kayıt eklemediniz.")
+        return
+    df = pd.DataFrame([{"No": r["id"], "Tür": YONLER[r["yon"]], "Tarih": tarih_tr(r["tarih"]),
+                        "Tutar": tl(r["tutar_tl"]), "Açıklama": r["aciklama"],
+                        "Karşı taraf": r["karsi_taraf"] or ""} for r in kayitlar])
+    with ekran_kutusu("planli", 260):
+        st.dataframe(df, hide_index=True, width="stretch", height="stretch")
+    # silme satırı (tablonun altında)
+    c1, c2, c3, _ = st.columns([2.4, 0.7, 0.7, 2], vertical_alignment="bottom")
+    sec = c1.selectbox("Silinecek kayıt", [r["id"] for r in kayitlar],
+                       format_func=lambda i: next(f"#{r['id']} · {tarih_tr(r['tarih'])} · {r['aciklama']}"
+                                                  for r in kayitlar if r["id"] == i))
+    if c2.button("Sil", icon=":material/delete:", width="stretch"):
+        planli_islem_sil(sec, firma_id)  # yalnızca kendi firmasının kaydı silinir
+        st.session_state.planli_mesaj = ("success", f"Planlı kayıt #{sec} silindi.")
+        st.rerun()
+    with c3:
+        csv_indir(df, "planli_kayitlar.csv", "CSV")
 
 
 # ---------- 2b) ASİSTAN (sohbet) ----------
@@ -966,11 +991,13 @@ def alacak_bolumu(firma_id):
 
 
 def cari_bolumu(firma_id):
-    c1, c2, _ = st.columns([1.2, 1.2, 2])
-    tur = c1.segmented_control("Cari türü", ["Müşteriler", "Satıcılar"], default="Müşteriler", key="cari_tur",
-                               required=True, label_visibility="collapsed")
-    donem = c2.segmented_control("Cari dönemi", ["Son 6 ay", "Tümü"], default="Son 6 ay", key="cari_donem",
-                                 required=True, label_visibility="collapsed")
+    # Tür seçimi solda, dönem seçimi sağ kenarda (aynı satırın iki ucunda)
+    with st.container(horizontal=True, horizontal_alignment="distribute", vertical_alignment="center",
+                      key="cari_ust"):
+        tur = st.segmented_control("Cari türü", ["Müşteriler", "Satıcılar"], default="Müşteriler", key="cari_tur",
+                                   required=True, label_visibility="collapsed")
+        donem = st.segmented_control("Cari dönemi", ["Son 6 ay", "Tümü"], default="Son 6 ay", key="cari_donem",
+                                     required=True, label_visibility="collapsed")
     kod = 10 if tur == "Müşteriler" else 58
     liste = cari_ozet(firma_id, kod, 6 if donem == "Son 6 ay" else None)
     if not liste:
