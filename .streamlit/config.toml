@@ -14,6 +14,8 @@ backgroundColor = "#f4f6f9"
 secondaryBackgroundColor = "#eef1f5"
 textColor = "#1f2937"
 baseRadius = "6px"
+# Sunum: yazılar biraz büyük (varsayılan 16px). CSS'teki rem değerleri de bununla birlikte büyür.
+baseFontSize = 17
 
 [client]
 toolbarMode = "minimal"   # "Deploy" vb. geliştirici düğmeleri gizli

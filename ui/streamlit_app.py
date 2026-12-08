@@ -150,7 +150,11 @@ st.markdown("""
    Streamlit sabit yüksekliği kutunun üst katmanına (stLayoutWrapper) flex ile verir; onu eziyoruz. */
 [data-testid="stLayoutWrapper"]:has(> .st-key-sohbet_kutu) {
     flex:0 0 max(260px, calc(100vh - 600px)) !important; height:max(260px, calc(100vh - 600px)) !important; }
-.st-key-grafik_kart [role="tabpanel"] { height:150px; overflow-y:auto; overflow-x:hidden; }
+/* Gelir–Gider tek ekran: grafik yüksekliği pencereye göre (üst bar + menü + başlık + özet + alt not ≈ 585px),
+   sağdaki gider dağılımı da aynı yükseklikte kendi içinde kayar */
+.st-key-grafik_kart [data-testid="stVegaLiteChart"] { height:clamp(190px, calc(100vh - 585px), 560px) !important; }
+.st-key-grafik_kart [role="tabpanel"] { height:clamp(170px, calc(100vh - 555px), 590px); overflow-y:auto;
+    overflow-x:hidden; }
 .st-key-oneriler button { background:#fff !important; border:1px solid var(--line) !important;
                           color:var(--ink) !important; min-height:0 !important; padding:3px 9px !important; }
 .st-key-oneriler button:hover { border-color:var(--brand) !important; color:var(--brand) !important; }
@@ -709,30 +713,37 @@ def dagilim_html(satirlar):
 
 
 def grafik_bolumu(firma_id, df, pencere):
+    """Gelir–Gider sekmesi TEK EKRANA sığar (aşağı kaydırma yok): üstte başlık + dönem seçimi yan yana,
+    altında özet şerit; solda grafik (yüksekliği ekran boyuna göre CSS ile), sağda gider dağılımı / tablo."""
     with st.container(key="grafik_kart"):
         net = df["net"].sum() if not df.empty else 0
-        kart_basligi("Gelir – Gider", "Aylık para girişi, çıkışı ve net durum",
-                     ("Artıda" if net >= 0 else "Ekside") if not df.empty else "",
-                     "yesil" if net >= 0 else "kirmizi")
-        st.write("")
-        st.segmented_control("Dönem", list(PENCERELER), default="Son 3 ay", key="pencere", required=True,
-                             label_visibility="collapsed", width="stretch")
+        bas, sec = st.columns([1.35, 1], vertical_alignment="center")
+        with bas:
+            kart_basligi("Gelir – Gider", "Aylık para girişi, çıkışı ve net durum",
+                         ("Artıda" if net >= 0 else "Ekside") if not df.empty else "",
+                         "yesil" if net >= 0 else "kirmizi")
+        with sec:
+            st.segmented_control("Dönem", list(PENCERELER), default="Son 3 ay", key="pencere", required=True,
+                                 label_visibility="collapsed", width="stretch")
         if df.empty:
             st.info("Bu dönem için gelir/gider kaydı yok.")
             return
         html(ozet_html(df))
-        st.altair_chart(grafik(df), width="stretch")
-        st.caption("Gelir: müşteri tahsilatları (tahsil günü; tahsil edilmemiş fatura vadesinin ayında) ve planlı "
-                   "tahsilatlar. Gider: alış faturaları, net maaşlar, vergi/prim ve planlı ödemeler. Açık renkli "
-                   "çubuklar ileri tarihli (planlanan) aylardır.")
-        t1, t2 = st.tabs(["Gider dağılımı", "Tablo"])
-        with t1:
-            html(dagilim_html(gider_dagilimi(firma_id, set(df["ay"]))))
-        with t2:
-            tablo = df[["etiket", "Gelir ", "Gider ", "Net "]].rename(
-                columns={"etiket": "Ay", "Gelir ": "Gelir", "Gider ": "Gider", "Net ": "Net"})
-            st.dataframe(tablo, hide_index=True, width="stretch")
-            csv_indir(tablo, f"gelir_gider_{pencere.lower().replace(' ', '_')}.csv")
+        sol, sag = st.columns([2.2, 1], gap="large")
+        with sol:
+            st.altair_chart(grafik(df), width="stretch")
+            st.caption("Açık renkli çubuklar planlanan aylardır · ayrıntı için çubuğun üzerine gelin",
+                       help="Gelir: müşteri tahsilatları (tahsil günü; tahsil edilmemiş fatura vadesinin ayında) ve "
+                            "planlı tahsilatlar. Gider: alış faturaları, net maaşlar, vergi/prim ve planlı ödemeler.")
+        with sag:
+            t1, t2 = st.tabs(["Gider dağılımı", "Tablo"])
+            with t1:
+                html(dagilim_html(gider_dagilimi(firma_id, set(df["ay"]))))
+            with t2:
+                tablo = df[["etiket", "Gelir ", "Gider ", "Net "]].rename(
+                    columns={"etiket": "Ay", "Gelir ": "Gelir", "Gider ": "Gider", "Net ": "Net"})
+                st.dataframe(tablo, hide_index=True, width="stretch")
+                csv_indir(tablo, f"gelir_gider_{pencere.lower().replace(' ', '_')}.csv")
 
 
 # ---------- 2d) YAKLAŞAN ÖDEMELER ----------
@@ -769,7 +780,7 @@ def yaklasan_bolumu(firma_id, satirlar, k=None):
         if parcalar:
             html("".join(parcalar))
         if len(kalemler) > 6:
-            st.caption(f"+{len(kalemler) - 6} kalem daha · tamamı Yükümlülükler ve Planlı kayıtlar sekmelerinde")
+            st.caption(f"+{len(kalemler) - 6} kalem daha · tamamı Hareketler ve Planlı kayıtlar sekmelerinde")
         if k:  # firma yetkilisi: listenin altında hızlı ekleme (pencere açılır)
             if st.button("Planlı ödeme / tahsilat ekle", key="yaklasan_ekle", icon=":material/add_circle:",
                          width="stretch"):
@@ -840,6 +851,20 @@ def hareket_bolumu(k, liste):
                                 "Durum": st.column_config.TextColumn(width="small")})
     st.caption("Durum: " + " · ".join(DURUMLAR) + " — “Plan”: ileri tarihli ya da sizin eklediğiniz planlı kayıt. "
                "Excel dosyasında (Nakit akış sekmesindeki düğme) bu döküm filtrelenebilir ve toplamlıdır.")
+
+
+def yukumluluk_bolumu(firma_id, satirlar):
+    """Vergi ve prim borçları (eskiden ayrı 'Yükümlülükler' sekmesi; artık Hareketler'in alt sekmesi)."""
+    html('<div class="bolum-etiket">Ödenmemiş vergi ve prim borçlarının yaşlandırması</div>')
+    html(yaslandirma_html(yaslandirma(firma_id)))
+    df_y = pd.DataFrame([{"Tür": s["tur"], "Dönem": donem_tr(s["donem"]), "Tutar": tl(s["tutar_tl"]),
+                          "Son ödeme": tarih_tr(s["son_odeme_tarihi"]), "Durum": s["durum"],
+                          "Ödeme tarihi": tarih_tr(s["odeme_tarihi"])} for s in satirlar])
+    renk = {"Gecikti": "color:#b42318;font-weight:600", "Bekliyor": "color:#9a6700;font-weight:600",
+            "Ödendi": "color:#1a7f37"}
+    st.dataframe(df_y.style.map(lambda d: renk.get(d, ""), subset=["Durum"]),
+                 hide_index=True, width="stretch", height=380)
+    csv_indir(df_y, "yukumlulukler.csv")
 
 
 # ---------- 2f) ÖDEME TAKVİMİ, CARİ HESAPLAR, FİNANSAL SAĞLIK, SENARYO (app/analiz.py) ----------
@@ -1079,12 +1104,12 @@ def firma_paneli(k, goruntulenen=None):
     # Üst menü: her bölüm kendi sekmesinde; "Genel bakış" = özet kartlar + asistan + uyarılar + yaklaşanlar.
     # (Eskiden grafik ve sağlık kartı ana sayfada, diğer bölümler sayfanın altındaki sekmelerdeydi.)
     with st.container(key="ana_sekmeler"):
-        (s_genel, s_gg, s_saglik, s_senaryo, s_nakit, s_hareket, s_takvim, s_cari, s_alacak, s_yuk, s_planli,
+        (s_genel, s_gg, s_saglik, s_senaryo, s_nakit, s_hareket, s_takvim, s_cari, s_alacak, s_planli,
          s_talep) = st.tabs([
             ":material/dashboard: Genel bakış", ":material/bar_chart: Gelir – Gider",
             ":material/monitor_heart: Sağlık", ":material/tune: Senaryo", ":material/table_chart: Nakit akış",
             ":material/list_alt: Hareketler", ":material/calendar_month: Takvim", ":material/groups: Cariler",
-            ":material/request_quote: Alacaklar", ":material/receipt_long: Yükümlülükler",
+            ":material/request_quote: Alacaklar",
             ":material/event: Planlı kayıtlar", ":material/outgoing_mail: Talepler"])
     with s_genel:
         ozet_kartlari(firma_id, bu_ay, geciken, yaklasan, df, pencere)
@@ -1120,9 +1145,14 @@ def firma_paneli(k, goruntulenen=None):
     with s_nakit:
         with st.container(key="sekme_nakit"):
             nakit_bolumu(g, liste)
-    with s_hareket:
+    with s_hareket:  # Hareketler + Yükümlülükler tek sekmede (ikisi de para çıkışı dökümüydü; kullanıcı istedi)
         with st.container(key="sekme_hareket"):
-            hareket_bolumu(g, liste)
+            h_tum, h_vergi = st.tabs([":material/list_alt: Tüm hareketler",
+                                      ":material/receipt_long: Vergi ve prim borçları"])
+            with h_tum:
+                hareket_bolumu(g, liste)
+            with h_vergi:
+                yukumluluk_bolumu(firma_id, satirlar)
     with s_takvim:
         with st.container(key="sekme_takvim"):
             takvim_bolumu([firma_id], "firma_takvim")
@@ -1132,18 +1162,6 @@ def firma_paneli(k, goruntulenen=None):
     with s_alacak:
         with st.container(key="sekme_alacak"):
             alacak_bolumu(firma_id)
-    with s_yuk:
-        with st.container(key="sekme_yukumluluk"):
-            html('<div class="bolum-etiket">Ödenmemiş vergi ve prim borçlarının yaşlandırması</div>')
-            html(yaslandirma_html(yaslandirma(firma_id)))
-            df_y = pd.DataFrame([{"Tür": s["tur"], "Dönem": donem_tr(s["donem"]), "Tutar": tl(s["tutar_tl"]),
-                                  "Son ödeme": tarih_tr(s["son_odeme_tarihi"]), "Durum": s["durum"],
-                                  "Ödeme tarihi": tarih_tr(s["odeme_tarihi"])} for s in satirlar])
-            renk = {"Gecikti": "color:#b42318;font-weight:600", "Bekliyor": "color:#9a6700;font-weight:600",
-                    "Ödendi": "color:#1a7f37"}
-            st.dataframe(df_y.style.map(lambda d: renk.get(d, ""), subset=["Durum"]),
-                         hide_index=True, width="stretch", height=380)
-            csv_indir(df_y, "yukumlulukler.csv")
     with s_planli:
         with st.container(key="sekme_planli"):
             planli_bolumu(k, firma_id, salt_okunur)

@@ -94,14 +94,15 @@ def grafik(df):
     dip = min(-df["gider"].max(), df["net"].min(), -1)
 
     x = alt.X("etiket:N", sort=sira, title=None,
-              axis=alt.Axis(labelAngle=0, domain=False, ticks=False, labelPadding=8, labelFontSize=12,
+              axis=alt.Axis(labelAngle=0, domain=False, ticks=False, labelPadding=8, labelFontSize=14,
                             labelOverlap=False))
     y_ekseni = alt.Axis(labelExpr="datum.value == 0 ? '0' : format(datum.value / 1000, ',.0f') + ' bin'",
-                        domain=False, ticks=False, tickCount=5, gridColor="#eceef4")
+                        domain=False, ticks=False, tickCount=5, gridColor="#eceef4",
+                        labelFontSize=13)
     y_olcek = alt.Scale(domain=[dip * 1.08, tepe * 1.28], nice=False)
     renk = alt.Color("seri:N", scale=alt.Scale(domain=list(RENK), range=list(RENK.values())),
                      legend=alt.Legend(orient="bottom", title=None, direction="horizontal",
-                                       symbolType="circle", labelFontSize=12))
+                                       symbolType="circle", labelFontSize=14))
     saydam = alt.Opacity("durum:N", scale=alt.Scale(domain=["Gerçekleşen", "Planlanan"], range=[1, 0.45]),
                          legend=None)
 
@@ -113,13 +114,13 @@ def grafik(df):
     cizgi = net.mark_line(strokeWidth=2).encode(x=x, y="net:Q", color=renk)
     nokta = net.mark_point(filled=True, size=110, stroke="white", strokeWidth=2, opacity=1).encode(
         x=x, y="net:Q", color=renk, tooltip=ipucu)
-    serit = net.mark_text(fontSize=11, fontWeight=600, color="#334155", baseline="top").encode(
+    serit = net.mark_text(fontSize=13, fontWeight=600, color="#334155", baseline="top").encode(
         x=x, y=alt.value(4), text="net_kisa:N")
 
     katmanlar = [cubuk, sifir, cizgi, nokta]
     if len(df) <= 4:  # çok ayda yazılar sığmaz; net yine çizgide ve ipucunda (fareyle üzerine gelince)
         katmanlar.append(serit)
     return (alt.layer(*katmanlar)
-            .properties(height=330)
+            .properties(height="container")
             .configure_view(stroke=None)
             .configure_axis(labelColor="#64748b", labelFont="sans-serif"))
