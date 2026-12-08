@@ -294,7 +294,7 @@ st.markdown("""
     -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 860' preserveAspectRatio='none'><path d='M0 0H1440V500C1418 590 1360 640 1270 615C1190 592 1160 676 1070 698C985 718 960 640 885 652C810 664 800 770 712 778C622 786 604 694 528 684C452 674 432 742 352 738C270 734 258 624 176 612C104 602 58 668 0 646Z'/><ellipse cx='1168' cy='742' rx='22' ry='20'/><ellipse cx='1238' cy='700' rx='11' ry='10'/><ellipse cx='232' cy='700' rx='16' ry='15'/><ellipse cx='118' cy='690' rx='8' ry='8'/></svg>"); mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 860' preserveAspectRatio='none'><path d='M0 0H1440V500C1418 590 1360 640 1270 615C1190 592 1160 676 1070 698C985 718 960 640 885 652C810 664 800 770 712 778C622 786 604 694 528 684C452 674 432 742 352 738C270 734 258 624 176 612C104 602 58 668 0 646Z'/><ellipse cx='1168' cy='742' rx='22' ry='20'/><ellipse cx='1238' cy='700' rx='11' ry='10'/><ellipse cx='232' cy='700' rx='16' ry='15'/><ellipse cx='118' cy='690' rx='8' ry='8'/></svg>");
     -webkit-mask-size:100% 100%; mask-size:100% 100%; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; }
 .stApp:has(.st-key-giris_kart) [data-testid="stAppViewContainer"] { z-index:1; }
-.stApp:has(.st-key-giris_kart) .block-container { padding-top:max(6vh, 2rem); max-width:540px; }
+.stApp:has(.st-key-giris_kart) .block-container { padding-top:max(6vh, 2rem); max-width:640px; }
 /* Marka bloğu (sunum için büyütüldü): büyük amblem + arkasında turkuaz ışıma, degrade "Paynora",
    turkuaz alt başlık, kilit simgeli "hap" içinde gizlilik notu. Dar ekranda alt alta ortalanır. */
 .giris-ust-marka { display:flex; align-items:center; justify-content:center; gap:22px; margin:4px 0 34px; }
@@ -323,14 +323,14 @@ st.markdown("""
     box-shadow:0 0 0 2px rgba(255,255,255,.35), 0 14px 32px rgba(0,0,0,.4); }
 .yan-logo svg { border-radius:9.5px; filter:none;
     box-shadow:0 0 0 1.5px rgba(255,255,255,.3), 0 6px 14px rgba(0,0,0,.35); }
-.giris-bilgi { display:flex; flex-wrap:wrap; justify-content:center; gap:6px 18px; margin-top:22px; }
-.giris-bilgi span { color:#5b6b80; font-size:.8rem; }
+.giris-bilgi { display:flex; flex-wrap:wrap; justify-content:center; gap:8px 22px; margin-top:26px; }
+.giris-bilgi span { color:#5b6b80; font-size:.9rem; }
 .giris-bilgi span::before { content:"✓"; color:#0f9f8a; font-weight:700; margin-right:6px; }
-.giris-not { color:#9aa5b4; font-size:.72rem; text-align:center; margin-top:10px; }
+.giris-not { color:#9aa5b4; font-size:.8rem; text-align:center; margin-top:12px; }
 
 /* Giriş kartı */
 .st-key-giris_kart { background:#fff; border:1px solid var(--kenar) !important; border-radius:22px !important;
-                     padding:34px 32px 26px !important; box-shadow:0 2px 6px rgba(16,24,40,.04), 0 24px 60px rgba(18,53,91,.14) !important; }
+                     padding:46px 46px 34px !important; box-shadow:0 2px 6px rgba(16,24,40,.04), 0 24px 60px rgba(18,53,91,.14) !important; }
 .st-key-giris_kart { position:relative; overflow:hidden; }
 .st-key-giris_kart::before { content:""; position:absolute; left:0; right:0; top:0; height:4px;
                              background:linear-gradient(90deg, #14b8a6, #38bdf8); }
@@ -339,24 +339,30 @@ st.markdown("""
 .st-key-giris_kart [data-testid="stFormSubmitButton"] button {
     background:linear-gradient(120deg, #0d2744 0%, #12355b 55%, #1b4d7e 100%) !important; border:none !important; }
 .st-key-giris_kart [data-testid="stFormSubmitButton"] button:hover { filter:brightness(1.12); }
-.giris-baslik { font-size:1.65rem; font-weight:800; color:var(--ink); letter-spacing:-.02em; line-height:1.15; }
-.giris-alt { color:var(--muted); font-size:.9rem; margin:6px 0 14px; }
-.st-key-giris_kart [data-testid="stTextInput"] label p { font-weight:600; color:#374151; font-size:.85rem; }
-.st-key-giris_kart [data-testid="stTextInputRootElement"] { border-radius:12px !important; min-height:46px;
+.giris-baslik { font-size:2.05rem; font-weight:800; color:var(--ink); letter-spacing:-.02em; line-height:1.15; }
+.giris-alt { color:var(--muted); font-size:1.02rem; margin:8px 0 20px; }
+.st-key-giris_kart [data-testid="stTextInput"] label p { font-weight:600; color:#374151; font-size:.95rem; }
+.st-key-giris_kart [data-testid="stTextInputRootElement"] { border-radius:12px !important; min-height:54px;
                                                              background:#f7f9fc; }
-.st-key-giris_kart [data-testid="stFormSubmitButton"] button { min-height:46px; border-radius:12px !important;
-    font-weight:700; box-shadow:0 10px 22px rgba(18,53,91,.25); margin-top:6px; }
-.giris-ayrac { display:flex; align-items:center; gap:12px; color:#9aa5b4; font-size:.78rem; margin:6px 0 8px; }
+.st-key-giris_kart [data-testid="stFormSubmitButton"] button { min-height:54px; border-radius:12px !important;
+    font-weight:700; box-shadow:0 10px 22px rgba(18,53,91,.25); margin-top:10px; }
+.st-key-giris_kart [data-testid="stFormSubmitButton"] button p { font-size:1.05rem; }
+.st-key-giris_kart [data-testid="stTextInputRootElement"] input { font-size:1rem; }
+.giris-ayrac { display:flex; align-items:center; gap:12px; color:#9aa5b4; font-size:.88rem; margin:12px 0 10px; }
 .giris-ayrac::before, .giris-ayrac::after { content:""; flex:1; height:1px; background:#e6ebf2; }
 .st-key-demo_hesaplar { flex-wrap:wrap !important; justify-content:center; }
 .st-key-demo_hesaplar > div { flex:0 0 auto !important; width:auto !important; }
 .st-key-demo_hesaplar button { border-radius:999px !important; background:#f7f9fc !important; border:1px solid #e3e8ef !important;
-                               min-height:34px; padding:4px 14px !important; }
+                               min-height:42px; padding:6px 18px !important; }
 .st-key-demo_hesaplar button:hover { border-color:var(--teal) !important; background:#f0fdfa !important; }
-.st-key-demo_hesaplar button p { font-size:.82rem !important; color:#1f2937; }
-.giris-guven { color:#8a96a6; font-size:.74rem; line-height:1.5; margin-top:14px; text-align:center; }
+.st-key-demo_hesaplar button p { font-size:.95rem !important; color:#1f2937; }
+.giris-guven { color:#8a96a6; font-size:.84rem; line-height:1.55; margin-top:18px; text-align:center; }
 .st-key-giris_kart [data-testid="InputInstructions"] { display:none; }  /* "Press Enter to submit form" */
-.giris-guven code { background:#f1f4f8; color:#12355b; padding:1px 6px; border-radius:5px; font-size:.74rem; }
+.giris-guven code { background:#f1f4f8; color:#12355b; padding:1px 6px; border-radius:5px; font-size:.84rem; }
+@media (max-width:560px) {  /* telefonda geniş iç boşluk kartı sıkıştırıyordu */
+    .st-key-giris_kart { padding:30px 22px 24px !important; }
+    .giris-baslik { font-size:1.7rem; }
+}
 </style>
 """, unsafe_allow_html=True)
 
