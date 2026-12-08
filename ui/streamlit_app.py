@@ -149,43 +149,47 @@ st.markdown("""
 /* Asistan (giriş kutusu dahil) ilk ekrana sığsın: sohbet alanının yüksekliği ekran boyuna göre.
    Streamlit sabit yüksekliği kutunun üst katmanına (stLayoutWrapper) flex ile verir; onu eziyoruz. */
 [data-testid="stLayoutWrapper"]:has(> .st-key-sohbet_kutu) {
-    flex:0 0 max(200px, calc(100vh - 641px)) !important; height:max(200px, calc(100vh - 641px)) !important; }
+    flex:0 0 max(200px, calc(100vh - 602px)) !important; height:max(200px, calc(100vh - 602px)) !important; }
 /* Tek ekran: tablo kutularının yüksekliği pencereye göre (ekran_kutusu; 900px yüksekte ölçülerek ayarlandı).
    Streamlit sabit yüksekliği kutunun üst katmanına (stLayoutWrapper) verir; onu eziyoruz. */
 /* Titreme düzeltmesi: kutunun kendi kaydırma çubuğu yok (tablo zaten kendi içinde kayar). overflow:auto iken
    tablo kutuyu doldurunca çubuk çıkıyor -> tablo küçülüyor -> çubuk kayboluyor -> tablo büyüyor döngüsü oluyordu. */
 [class*="st-key-tablo_"] { overflow:hidden !important; }
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_hareket) { flex:0 0 max(200px, calc(100vh - 556px)) !important;
-    height:max(200px, calc(100vh - 556px)) !important; }
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_yukumluluk) { flex:0 0 max(180px, calc(100vh - 585px)) !important;
-    height:max(180px, calc(100vh - 585px)) !important; }
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_ekstre) { flex:0 0 max(150px, calc(100vh - 716px)) !important;
-    height:max(150px, calc(100vh - 716px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_hareket) { flex:0 0 max(200px, calc(100vh - 517px)) !important;
+    height:max(200px, calc(100vh - 517px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_yukumluluk) { flex:0 0 max(180px, calc(100vh - 546px)) !important;
+    height:max(180px, calc(100vh - 546px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_ekstre) { flex:0 0 max(150px, calc(100vh - 677px)) !important;
+    height:max(150px, calc(100vh - 677px)) !important; }
 /* Planlı kayıtlar: üstte form şeridi, altta tablo (yükseklik pencereye göre) */
 .st-key-planli_form_kart { background:linear-gradient(180deg, #f3fbfa, #f7f9fc); border:1px solid #d5efeb;
     border-radius:12px; padding:14px 18px 6px !important; margin-bottom:6px; }
 .planli-form-bas { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .planli-form-bas b { color:var(--ink); font-size:1.02rem; }
 .planli-form-bas .aciklama { color:var(--muted); font-size:.84rem; }
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_planli) { flex:0 0 max(150px, calc(100vh - 618px)) !important;
-    height:max(150px, calc(100vh - 618px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_planli) { flex:0 0 max(150px, calc(100vh - 579px)) !important;
+    height:max(150px, calc(100vh - 579px)) !important; }
 /* Senaryo grafiği pencereye göre (grafik height="container"); takvim ve nakit tablosu ölçü değişkenleri */
-.st-key-sekme_senaryo [data-testid="stVegaLiteChart"] { height:clamp(200px, calc(100vh - 604px), 600px) !important; }
-.st-key-sekme_takvim { --takvim-ust:442px; }
-.st-key-sekme_nakit { --nakit-ust:364px; }
+.st-key-sekme_senaryo [data-testid="stVegaLiteChart"] { height:clamp(200px, calc(100vh - 565px), 600px) !important; }
+.st-key-sekme_takvim { --takvim-ust:403px; }
+.st-key-sekme_nakit { --nakit-ust:325px; }
 /* Ana sekmeler sığmazsa alt satıra iner; Streamlit'in kaydırma okları gereksiz (tam dolu şeritte yuvarlama farkıyla
    çıkıp "Talepler"i kesiyordu) */
 .st-key-ana_sekmeler [data-testid="stTabsScrollRight"], .st-key-ana_sekmeler [data-testid="stTabsScrollLeft"] {
     display:none !important; }
 /* Alacaklar: başlık satırındaki CSV düğmesi ince (tablo yukarıda başlasın) */
 .st-key-sekme_alacak [data-testid="stDownloadButton"] button { min-height:28px; padding-top:0; padding-bottom:0; }
+/* Üst sıkılaştırma (asistan dikeyde uzun görünsün): başlık sayfanın üstüne yakın, başlık-menü-kartlar arası dar */
+.block-container { padding-top:.3rem !important; }
+.ust-bar { margin-top:-12px; margin-bottom:8px !important; }
+.st-key-ana_sekmeler > [data-testid="stTabs"] > div > [data-testid="stTabPanel"] { padding-top:8px !important; }
 /* Genel bakış sağ sütun (Uyarılar / Yaklaşanlar sekmeleri) asistan kartıyla aynı boyda; içerik kendi içinde kayar */
-.st-key-sag_sekmeler [role="tabpanel"] { height:max(425px, calc(100vh - 416px)); overflow-y:auto; overflow-x:hidden;
+.st-key-sag_sekmeler [role="tabpanel"] { height:max(425px, calc(100vh - 377px)); overflow-y:auto; overflow-x:hidden;
     padding-right:4px; }
 /* Gelir–Gider tek ekran: grafik yüksekliği pencereye göre (üst bar + menü + başlık + özet ≈ 507px),
    sağdaki gider dağılımı da aynı yükseklikte kendi içinde kayar */
-.st-key-grafik_kart [data-testid="stVegaLiteChart"] { height:clamp(190px, calc(100vh - 507px), 600px) !important; }
-.st-key-grafik_kart [role="tabpanel"] { height:clamp(170px, calc(100vh - 477px), 630px); overflow-y:auto;
+.st-key-grafik_kart [data-testid="stVegaLiteChart"] { height:clamp(190px, calc(100vh - 468px), 600px) !important; }
+.st-key-grafik_kart [role="tabpanel"] { height:clamp(170px, calc(100vh - 438px), 630px); overflow-y:auto;
     overflow-x:hidden; }
 .st-key-oneriler button { background:#fff !important; border:1px solid var(--line) !important;
                           color:var(--ink) !important; min-height:0 !important; padding:3px 9px !important; }
