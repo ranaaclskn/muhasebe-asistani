@@ -152,6 +152,9 @@ st.markdown("""
     flex:0 0 max(200px, calc(100vh - 641px)) !important; height:max(200px, calc(100vh - 641px)) !important; }
 /* Tek ekran: tablo kutularının yüksekliği pencereye göre (ekran_kutusu; 900px yüksekte ölçülerek ayarlandı).
    Streamlit sabit yüksekliği kutunun üst katmanına (stLayoutWrapper) verir; onu eziyoruz. */
+/* Titreme düzeltmesi: kutunun kendi kaydırma çubuğu yok (tablo zaten kendi içinde kayar). overflow:auto iken
+   tablo kutuyu doldurunca çubuk çıkıyor -> tablo küçülüyor -> çubuk kayboluyor -> tablo büyüyor döngüsü oluyordu. */
+[class*="st-key-tablo_"] { overflow:hidden !important; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-tablo_hareket) { flex:0 0 max(200px, calc(100vh - 553px)) !important;
     height:max(200px, calc(100vh - 553px)) !important; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-tablo_yukumluluk) { flex:0 0 max(180px, calc(100vh - 582px)) !important;
