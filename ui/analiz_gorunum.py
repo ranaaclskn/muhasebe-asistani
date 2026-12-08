@@ -48,9 +48,10 @@ ANALIZ_CSS = """
                        margin-right:5px; vertical-align:-1px; background:var(--r); }
 
 .kova { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:4px 0 10px; }
-.kova div { border:1px solid #e2e6ec; border-radius:6px; padding:8px 10px; background:#fff; }
+/* yalnız dış kutu çerçeveli (".kova div" içteki satırlara da çerçeve çizip iç içe kutu görüntüsü veriyordu) */
+.kova > div { border:1px solid #e2e6ec; border-radius:8px; padding:9px 14px; background:#fff; }
 .kova .e { font-size:.78rem; color:#6b7280; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
-.kova .t { font-weight:700; font-variant-numeric:tabular-nums; } .kova .a { font-size:.84rem; color:#6b7280; }
+.kova .t { font-weight:700; font-size:1.2rem; font-variant-numeric:tabular-nums; margin:2px 0; } .kova .a { font-size:.84rem; color:#6b7280; }
 .kova .k1 { border-top:3px solid #8cc79b; } .kova .k2 { border-top:3px solid #d29b00; }
 .kova .k3 { border-top:3px solid #e0703a; } .kova .k4 { border-top:3px solid #b42318; }
 

@@ -157,8 +157,8 @@ st.markdown("""
 [class*="st-key-tablo_"] { overflow:hidden !important; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-tablo_hareket) { flex:0 0 max(200px, calc(100vh - 517px)) !important;
     height:max(200px, calc(100vh - 517px)) !important; }
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_yukumluluk) { flex:0 0 max(180px, calc(100vh - 546px)) !important;
-    height:max(180px, calc(100vh - 546px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_yukumluluk) { flex:0 0 max(180px, calc(100vh - 496px)) !important;
+    height:max(180px, calc(100vh - 496px)) !important; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-tablo_ekstre) { flex:0 0 max(150px, calc(100vh - 677px)) !important;
     height:max(150px, calc(100vh - 677px)) !important; }
 /* Planlı kayıtlar: üstte form şeridi, altta tablo (yükseklik pencereye göre) */
@@ -996,9 +996,9 @@ def alacak_bolumu(firma_id):
         if acik:
             with e2:
                 csv_indir(df, "acik_alacaklar.csv")
-            st.dataframe(df.style.map(lambda d: "color:#b42318;font-weight:600" if "gecikti" in str(d) else "",
-                                      subset=["Durum"]), hide_index=True, width="stretch",
-                         height=tablo_yuksekligi(len(df)))
+            with ekran_kutusu("alacak", tablo_yuksekligi(len(df))):
+                st.dataframe(df.style.map(lambda d: "color:#b42318;font-weight:600" if "gecikti" in str(d) else "",
+                                          subset=["Durum"]), hide_index=True, width="stretch", height="stretch")
         else:
             st.caption("Tahsil edilmemiş satış faturası yok.")
     with sag:
@@ -1016,9 +1016,19 @@ def alacak_bolumu(firma_id):
             "Ort. tahsil": "—" if m["ort_tahsil_gun"] is None else f"{m['ort_tahsil_gun']:.0f} gün",
             "Ort. gecikme": "—" if m["ort_gecikme_gun"] is None else f"{m['ort_gecikme_gun']:.0f} gün",
             "Vadesinde": "—" if m["zamaninda_oran"] is None else f"%{m['zamaninda_oran'] * 100:.0f}"} for m in mp])
-        st.dataframe(df_m.style.map(lambda d: "color:#b42318;font-weight:600" if d not in ("–", "") else "",
-                                    subset=["Vadesi geçen"]), hide_index=True, width="stretch",
-                     height=tablo_yuksekligi(len(df_m)))
+        with ekran_kutusu("musteri", tablo_yuksekligi(len(df_m))):
+            st.dataframe(df_m.style.map(lambda d: "color:#b42318;font-weight:600" if d not in ("–", "") else "",
+                                        subset=["Vadesi geçen"]), hide_index=True, width="stretch", height="stretch")
+    # Tablolar sayfanın altına kadar uzar (kart ekranı doldurur); en az bütün satırları gösterecek boyda kalır.
+    # Sol tablo başlık satırındaki CSV düğmesi yüzünden 11px aşağıda başlar: alt kenarlar hizalı olsun diye ayrı pay.
+    en_az_a = tablo_yuksekligi(len(acik)) if acik else 0
+    en_az_m = tablo_yuksekligi(len(df_m))
+    st.html(f"""<style>
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_alacak) {{ flex:0 0 max({en_az_a}px, calc(100vh - 524px)) !important;
+    height:max({en_az_a}px, calc(100vh - 524px)) !important; }}
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_musteri) {{ flex:0 0 max({en_az_m}px, calc(100vh - 513px)) !important;
+    height:max({en_az_m}px, calc(100vh - 513px)) !important; }}
+</style>""")
 
 
 def cari_bolumu(firma_id):
