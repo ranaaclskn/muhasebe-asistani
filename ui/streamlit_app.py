@@ -149,7 +149,7 @@ st.markdown("""
 /* Asistan (giriş kutusu dahil) ilk ekrana sığsın: sohbet alanının yüksekliği ekran boyuna göre.
    Streamlit sabit yüksekliği kutunun üst katmanına (stLayoutWrapper) flex ile verir; onu eziyoruz. */
 [data-testid="stLayoutWrapper"]:has(> .st-key-sohbet_kutu) {
-    flex:0 0 max(200px, calc(100vh - 602px)) !important; height:max(200px, calc(100vh - 602px)) !important; }
+    flex:0 0 max(200px, calc(100vh - 577px)) !important; height:max(200px, calc(100vh - 577px)) !important; }
 /* Tek ekran: tablo kutularının yüksekliği pencereye göre (ekran_kutusu; 900px yüksekte ölçülerek ayarlandı).
    Streamlit sabit yüksekliği kutunun üst katmanına (stLayoutWrapper) verir; onu eziyoruz. */
 /* Titreme düzeltmesi: kutunun kendi kaydırma çubuğu yok (tablo zaten kendi içinde kayar). overflow:auto iken
@@ -182,9 +182,9 @@ st.markdown("""
 /* Üst sıkılaştırma (asistan dikeyde uzun görünsün): başlık sayfanın üstüne yakın, başlık-menü-kartlar arası dar */
 .block-container { padding-top:.3rem !important; }
 .ust-bar { margin-top:-12px; margin-bottom:8px !important; }
-.st-key-ana_sekmeler > [data-testid="stTabs"] > div > [data-testid="stTabPanel"] { padding-top:8px !important; }
+.st-key-ana_sekmeler > [data-testid="stTabs"] > div > [data-testid="stTabPanel"] { padding-top:2px !important; }
 /* Genel bakış sağ sütun (Uyarılar / Yaklaşanlar sekmeleri) asistan kartıyla aynı boyda; içerik kendi içinde kayar */
-.st-key-sag_sekmeler [role="tabpanel"] { height:max(425px, calc(100vh - 377px)); overflow-y:auto; overflow-x:hidden;
+.st-key-sag_sekmeler [role="tabpanel"] { height:max(425px, calc(100vh - 352px)); overflow-y:auto; overflow-x:hidden;
     padding-right:4px; }
 /* Gelir–Gider tek ekran: grafik yüksekliği pencereye göre (üst bar + menü + başlık + özet ≈ 507px),
    sağdaki gider dağılımı da aynı yükseklikte kendi içinde kayar */
@@ -323,7 +323,16 @@ st.markdown("""
     font-weight:600; cursor:pointer; }
 .st-key-yan_rapor_kutu [data-testid="stSelectbox"] button { border:none !important; background:transparent !important; }
 .st-key-yan_rapor_kutu [data-testid="stSelectbox"] svg { color:#5eead4 !important; }
-.kpi { min-height:100px; }
+/* Özet kartlar alçak (asistan dikeyde uzun olsun): dar iç boşluk, değer biraz küçük, alt satır tek satır */
+.kpi { min-height:0; height:auto !important; padding:9px 16px 6px !important; margin-bottom:0 !important; }
+/* Streamlit yalnız-HTML markdown kutusuna -1rem alt boşluk veriyor: satır kartı 17px kısa sayıp asistanın üstüne
+   bindiriyordu (eskiden min-height:100px bunu örtüyordu) */
+[data-testid="stMarkdownContainer"]:has(> .kpi) { margin-bottom:0 !important; }
+[data-testid="stColumn"]:has(.kpi) *:has(.kpi) { height:auto !important; }
+/* Genel bakış: özet kartlar sekme şeridine yapışmasın (Alacaklar'daki kartlar kendi kartının içinde) */
+[data-testid="stHorizontalBlock"]:has(.kpi):not(.st-key-sekme_alacak [data-testid="stHorizontalBlock"]) { margin-top:6px; }
+.kpi .deger { font-size:1.35rem !important; margin-top:0 !important; line-height:1.2; }
+.kpi .alt { margin-top:0; font-size:.8rem; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 /* Aynı satırdaki özet kartları eşit boyda: kartın üst katmanları sütun yüksekliğini doldurur */
 [data-testid="stColumn"]:has(.kpi) *:has(> .kpi), [data-testid="stColumn"]:has(.kpi) *:has(.kpi) { height:100%; }
 
