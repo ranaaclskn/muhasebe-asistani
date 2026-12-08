@@ -28,14 +28,15 @@ ANALIZ_CSS = """
           overflow:hidden; font-size:.9rem; }
 .takvim .gb { background:#12355b; color:#fff; font-weight:600; text-align:center; padding:7px 0; font-size:.86rem; }
 /* gün yüksekliği pencereye göre: takvim (5 ya da 6 hafta) ekranı doldurur (--hafta takvim_html'de) */
-.takvim .gun { height:max(74px, calc((100vh - var(--takvim-ust, 390px)) / var(--hafta, 5))); overflow-y:auto; border-top:1px solid #eef0f4; border-left:1px solid #eef0f4; padding:4px 5px;
+.takvim .gun { height:max(62px, calc((100vh - var(--takvim-ust, 390px)) / var(--hafta, 5))); overflow-y:auto; border-top:1px solid #eef0f4; border-left:1px solid #eef0f4; padding:3px 5px;
                background:#fff; }
 .takvim .gun:nth-child(7n+1) { border-left:none; }
 .takvim .gun.disari { background:#f8f9fb; color:#b5bcc6; }
 .takvim .gun.hs { background:#fbfcfd; }
-.takvim .gun .no { font-weight:600; color:#52606d; margin-bottom:3px; }
+/* gün numarası ince bir satırda: 6 haftalık ayda da kalabalık gün (2 kayıt) kutuya sığar */
+.takvim .gun .no { font-weight:600; color:#52606d; font-size:.86rem; line-height:1.2; margin-bottom:2px; }
 .takvim .gun.bugun { box-shadow: inset 0 0 0 2px #12355b; } .takvim .gun.bugun .no { color:#12355b; }
-.takvim .olay { border-radius:3px; padding:2px 6px; margin-bottom:3px; white-space:normal; overflow:hidden; line-height:1.3;
+.takvim .olay { border-radius:3px; padding:2px 6px; margin-bottom:2px; white-space:nowrap; overflow:hidden; line-height:1.3;
                 text-overflow:ellipsis; font-size:.82rem; border-left:3px solid; }
 .olay.Gecikti { background:#fdecea; border-color:#b42318; color:#8a1c12; }
 .olay.Bekliyor { background:#fff6db; border-color:#d29b00; color:#7a5300; }
@@ -112,8 +113,9 @@ def takvim_html(yil, ay, olaylar, firma_kisa=None):
                 for o in gunluk.get(g.isoformat(), []):
                     onek = f"{firma_kisa[o['firma_id']]} · " if firma_kisa else ""
                     ipucu = (f"{onek}{o['baslik']} {o['donem']} — {tl(o['tutar'])} · {o['durum']}").strip()
-                    ic += (f'<div class="olay {o["durum"]}" title="{escape(ipucu)}">{escape(onek + o["baslik"])} '
-                           f'<b>{kisa(o["tutar"])}</b></div>')
+                    # tek satır, TUTAR BAŞTA: ad uzunsa "…" ile kısalır ama tutar hep görünür (tamamı ipucunda)
+                    ic += (f'<div class="olay {o["durum"]}" title="{escape(ipucu)}"><b>{kisa(o["tutar"])}</b> · '
+                           f'{escape(onek + o["baslik"])}</div>')
             hucreler.append(f'<div class="{sinif}"><div class="no">{g.day}</div>{ic}</div>')
     lejant = "".join(f'<span style="--r:{r}">{d}</span>' for d, r in DURUM_RENK.items())
     return (ANALIZ_CSS + f'<div class="lejant">{lejant}</div>'

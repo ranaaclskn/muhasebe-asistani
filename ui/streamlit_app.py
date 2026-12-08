@@ -159,9 +159,6 @@ st.markdown("""
     height:max(200px, calc(100vh - 556px)) !important; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-tablo_yukumluluk) { flex:0 0 max(180px, calc(100vh - 585px)) !important;
     height:max(180px, calc(100vh - 585px)) !important; }
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_alacak),
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_musteri) { flex:0 0 max(160px, calc(100vh - 716px)) !important;
-    height:max(160px, calc(100vh - 716px)) !important; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-tablo_ekstre) { flex:0 0 max(150px, calc(100vh - 716px)) !important;
     height:max(150px, calc(100vh - 716px)) !important; }
 /* Planlı kayıtlar: üstte form şeridi, altta tablo (yükseklik pencereye göre) */
@@ -176,6 +173,12 @@ st.markdown("""
 .st-key-sekme_senaryo [data-testid="stVegaLiteChart"] { height:clamp(200px, calc(100vh - 604px), 600px) !important; }
 .st-key-sekme_takvim { --takvim-ust:442px; }
 .st-key-sekme_nakit { --nakit-ust:364px; }
+/* Ana sekmeler sığmazsa alt satıra iner; Streamlit'in kaydırma okları gereksiz (tam dolu şeritte yuvarlama farkıyla
+   çıkıp "Talepler"i kesiyordu) */
+.st-key-ana_sekmeler [data-testid="stTabsScrollRight"], .st-key-ana_sekmeler [data-testid="stTabsScrollLeft"] {
+    display:none !important; }
+/* Alacaklar: başlık satırındaki CSV düğmesi ince (tablo yukarıda başlasın) */
+.st-key-sekme_alacak [data-testid="stDownloadButton"] button { min-height:28px; padding-top:0; padding-bottom:0; }
 /* Genel bakış sağ sütun (Uyarılar / Yaklaşanlar sekmeleri) asistan kartıyla aynı boyda; içerik kendi içinde kayar */
 .st-key-sag_sekmeler [role="tabpanel"] { height:max(425px, calc(100vh - 416px)); overflow-y:auto; overflow-x:hidden;
     padding-right:4px; }
@@ -259,7 +262,7 @@ st.markdown("""
     background:#fff; border:1px solid var(--kenar); border-radius:16px; padding:6px; gap:4px 2px !important;
     box-shadow:var(--golge); border-bottom:1px solid var(--kenar) !important; }
 .st-key-ana_sekmeler [role="tablist"]:not([role="tabpanel"] [role="tablist"]) [role="tab"] {
-    border-radius:10px; padding:9px 6px !important; border:none !important; box-shadow:none !important;
+    border-radius:10px; padding:9px 5px !important; border:none !important; box-shadow:none !important;
     transition:background .15s; flex:1 1 auto; justify-content:center; }
 .st-key-ana_sekmeler [role="tablist"]:not([role="tabpanel"] [role="tablist"]) [role="tab"]:hover { background:#eef3f9; }
 .st-key-ana_sekmeler [role="tablist"]:not([role="tabpanel"] [role="tablist"]) [role="tab"][aria-selected="true"] {
@@ -443,6 +446,12 @@ def kart_basligi(baslik, aciklama="", rozet="", rozet_ton=""):
     sag = f'<span class="rozet {rozet_ton}">{rozet}</span>' if rozet else ""
     html(f'<div class="kart-bas"><div><div class="baslik">{baslik}</div>'
          f'<div class="aciklama">{aciklama}</div></div>{sag}</div>')
+
+
+def tablo_yuksekligi(satir):
+    """Tüm satırları iç kaydırma olmadan gösteren st.dataframe yüksekliği: başlık + satırlar 35px; tablo bileşeni
+    altta ~13px kendi boşluğunu da ister (ölçüldü), yoksa son satır yarım kalıp iç kaydırma çıkıyor."""
+    return 35 * (satir + 1) + 17
 
 
 def ekran_kutusu(anahtar, yukseklik):
@@ -962,21 +971,31 @@ def alacak_bolumu(firma_id):
         "Kaç günlük satış henüz kasada değil")
     html('<div class="bolum-etiket">Alacak yaşlandırması (tahsil edilmemiş satış faturaları)</div>')
     html(yaslandirma_html(alacak_yaslandirma(firma_id), "fatura"))
+    # Tablolar TÜM satırları gösterir (iç kaydırma yok): yükseklik satır sayısından; CSV düğmesi başlık satırında,
+    # hesap açıklaması başlığın ipucunda (alttaki açıklama ve düğme satırı kaldırılarak yer açıldı)
     sol, sag = st.columns([1, 1.15], gap="medium")
     with sol:
-        html('<div class="bolum-etiket">Açık alacaklar</div>')
         acik = acik_alacaklar(firma_id)
+        df = pd.DataFrame([{"Fatura": a["id"], "Müşteri": a["musteri"], "Vade": tarih_tr(a["vade"]),
+                            "Tutar": tl(a["tutar"]), "Durum": _gun_metni(a["gecikme_gun"])} for a in acik])
+        e1, e2 = st.columns([1, 0.42], vertical_alignment="center")
+        e1.html('<div class="bolum-etiket" style="margin:0">Açık alacaklar</div>')
         if acik:
-            df = pd.DataFrame([{"Fatura": a["id"], "Müşteri": a["musteri"], "Vade": tarih_tr(a["vade"]),
-                                "Tutar": tl(a["tutar"]), "Durum": _gun_metni(a["gecikme_gun"])} for a in acik])
-            with ekran_kutusu("alacak", 300):
-                st.dataframe(df.style.map(lambda d: "color:#b42318;font-weight:600" if "gecikti" in str(d) else "",
-                                          subset=["Durum"]), hide_index=True, width="stretch", height="stretch")
-            csv_indir(df, "acik_alacaklar.csv")
+            with e2:
+                csv_indir(df, "acik_alacaklar.csv")
+            st.dataframe(df.style.map(lambda d: "color:#b42318;font-weight:600" if "gecikti" in str(d) else "",
+                                      subset=["Durum"]), hide_index=True, width="stretch",
+                         height=tablo_yuksekligi(len(df)))
         else:
             st.caption("Tahsil edilmemiş satış faturası yok.")
     with sag:
-        html('<div class="bolum-etiket">Müşteriler ne kadar sürede ödüyor?</div>')
+        aciklama = ("Ortalama tahsil: fatura tarihinden tahsile geçen gün. Ortalama gecikme: vadeden sonra geçen gün "
+                    "(vadeden önce ödenen 0). Alacak devir süresi: açık alacak / son 90 günün günlük ortalama satışı. "
+                    "Nakit akışında satış parası tahsil günü girer; tahsil edilmemiş fatura vadesinde Bekliyor/Gecikti "
+                    "görünür.")
+        e1, _ = st.columns([1, 0.42], vertical_alignment="center")
+        e1.html(f'<div class="bolum-etiket" style="margin:0;cursor:help" title="{escape(aciklama)}">Müşteriler ne kadar '
+                'sürede ödüyor? <span style="color:var(--teal)">ⓘ</span></div>')
         mp = musteri_performansi(firma_id)
         df_m = pd.DataFrame([{
             "Müşteri": m["musteri"], "Açık": tl(m["acik"]) if m["acik"] else "–",
@@ -984,14 +1003,9 @@ def alacak_bolumu(firma_id):
             "Ort. tahsil": "—" if m["ort_tahsil_gun"] is None else f"{m['ort_tahsil_gun']:.0f} gün",
             "Ort. gecikme": "—" if m["ort_gecikme_gun"] is None else f"{m['ort_gecikme_gun']:.0f} gün",
             "Vadesinde": "—" if m["zamaninda_oran"] is None else f"%{m['zamaninda_oran'] * 100:.0f}"} for m in mp])
-        with ekran_kutusu("musteri", 300):
-            st.dataframe(df_m.style.map(lambda d: "color:#b42318;font-weight:600" if d not in ("–", "") else "",
-                                        subset=["Vadesi geçen"]), hide_index=True, width="stretch", height="stretch")
-    st.caption("Göstergeler nasıl hesaplanıyor?",
-               help="Ortalama tahsil: fatura tarihinden tahsile geçen gün. Ortalama gecikme: vadeden sonra geçen gün "
-                    "(vadeden önce ödenen 0). Alacak devir süresi: açık alacak / son 90 günün günlük ortalama satışı. "
-                    "Nakit akışında satış parası tahsil günü girer; tahsil edilmemiş fatura vadesinde Bekliyor/Gecikti "
-                    "görünür.")
+        st.dataframe(df_m.style.map(lambda d: "color:#b42318;font-weight:600" if d not in ("–", "") else "",
+                                    subset=["Vadesi geçen"]), hide_index=True, width="stretch",
+                     height=tablo_yuksekligi(len(df_m)))
 
 
 def cari_bolumu(firma_id):
