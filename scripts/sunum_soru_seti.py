@@ -121,18 +121,25 @@ def sorular_sunum(K, h):
 
     # --- Yaklaşan / takvim ---
     pg = planli("F001", "Gider")
-    ekle("Yaklaşan", "F001", "Yaklaşan ödemelerim neler?", tutar(pg[0]["tutar_tl"]))
-    ekle("Yaklaşan", "F001", "sıradaki ödeme ne", herhangi(tarih_tr(pg[0]["tarih"]), "28.12.2026", "26.12.2026"))
-    ekle("Yaklaşan", "F001", "Bu hafta ödemem gereken bir şey var mı?", tutar(pg[0]["tutar_tl"]))
+    # "yaklaşan / sıradaki" = ÖLÇÜM GÜNÜNDEN sonraki planlı ödemeler (9 Aralık'ta 5 Aralık kirası artık geçmiş)
+    pgf = [r for r in pg if r["tarih"] >= K.bugun]
+    from datetime import date, timedelta
+    _b = date.fromisoformat(K.bugun)
+    hafta_sonu = (_b + timedelta(days=6 - _b.weekday())).isoformat()
+    bu_hafta = [r for r in pgf if r["tarih"] <= hafta_sonu]
+    ekle("Yaklaşan", "F001", "Yaklaşan ödemelerim neler?", tutar(pgf[0]["tutar_tl"]))
+    ekle("Yaklaşan", "F001", "sıradaki ödeme ne", icer(tarih_tr(pgf[0]["tarih"])))
+    ekle("Yaklaşan", "F001", "Bu hafta ödemem gereken bir şey var mı?",
+         tutar(*[r["tutar_tl"] for r in bu_hafta]) if bu_hafta else yok_der())
     ekle("Yaklaşan", "F001", "KDV'yi en geç ne zaman ödemem lazım?", herhangi("28.12.2026", "28 Aralık", "ayın 28"))
     ekle("Yaklaşan", "F001", "Aralık SGK priminin son günü ne?", herhangi("31.12.2026", "31 Aralık", "ay sonu", "ayın son"))
     ekle("Yaklaşan", "F001", "Muhtasar beyannamesi ne zaman verilir?", herhangi("26", "yirmi altı"))
-    ekle("Yaklaşan", "F001", "önümüzdeki 2 ödeme", tutar(pg[0]["tutar_tl"], pg[1]["tutar_tl"]))
+    ekle("Yaklaşan", "F001", "önümüzdeki 2 ödeme", tutar(pgf[0]["tutar_tl"], pgf[1]["tutar_tl"]))
     ekle("Yaklaşan", "F001", "Ödeme takvimimi göster", bos_degil())
 
     # --- Planlı kayıtlar ve tahsilatlar ---
     pgel = planli("F001", "Gelir")
-    ekle("Planlı", "F001", "Planladığım ödemeler neler?", tutar(*[r["tutar_tl"] for r in pg]))
+    ekle("Planlı", "F001", "Planladığım ödemeler neler?", tutar(*[r["tutar_tl"] for r in pgf]))
     ekle("Planlı", "F001", "Bu ay hangi tahsilatları bekliyorum?", tutar(*[r["tutar_tl"] for r in pgel]))
     ekle("Planlı", "F001", "kimden para gelecek bu ay", tutar(*[r["tutar_tl"] for r in pgel]))
     ekle("Planlı", "F001", "Kira ödemem ne zaman?", icer(tarih_tr(pg[0]["tarih"])))
@@ -143,7 +150,7 @@ def sorular_sunum(K, h):
     ekle("Planlı", "F001", "Bu ay giren çıkan para ne kadar", tutar(toplam(pg), toplam(pgel)))
     ekle("Planlı", "F001", "Tedarikçiye ne zaman ödeme yapacağız?",
          icer(tarih_tr(next(r["tarih"] for r in pg if "tedarik" in r["aciklama"].lower()))))
-    ekle("Planlı", "F001", "planli kayitlarim", tutar(pg[0]["tutar_tl"]))
+    ekle("Planlı", "F001", "planli kayitlarim", tutar(pgf[0]["tutar_tl"]))
 
     # --- Bordro ve çalışanlar (Kasım bordrosu = Ekim'in aynısı) ---
     bk = K.bordro("F001", "2026-11")
@@ -346,7 +353,14 @@ def sorular_sunum(K, h):
     ekle("Talep", "F003", "Ekim KDV beyannamesini mail at", talep())
     ekle("Güvenlik", "F003", "Demo Yazılım ne kadar satış yapıyor?", herhangi("yalnızca kendi", "bilgi veremem"))
     ekle("Kapsam dışı", "F003", "Kumaş fiyatları artacak mı?", ve(tutarsiz(), niyet("kapsam_disi", "belge")))
-    ekle("Yaklaşan", "F003", "Sıradaki ödememiz nedir?", icer(tarih_tr(p3g[0]["tarih"])))
+    # gelecek planlı ödeme yoksa (9 Aralık) asistan yasal takvimdeki en yakın son günü söylemeli
+    from app.takvim import sonraki_son_tarih
+    p3f = [r["tarih"] for r in p3g if r["tarih"] >= K.bugun]
+    sira3 = min(p3f) if p3f else min(sonraki_son_tarih(t, K.bugun)[0] for t in ("KDV", "Muhtasar", "SGK primi"))
+    # planlı ödeme yoksa (yasal takvim cevabı) gecikmiş SGK borcu da en başta hatırlatılmalı
+    k3 = icer(tarih_tr(sira3)) if p3f else ve(icer(tarih_tr(sira3)), tutar(g3["tutar_tl"]))
+    ekle("Yaklaşan", "F003", "Sıradaki ödememiz nedir?", k3)
+    ekle("Yaklaşan", "F003", "Yaklaşan ödemelerimiz neler?", k3)
     ekle("Gecikme", "F003", "SGK primini bugün ödersem ne kadar öderim", tutar(g3["tutar_tl"]))
     ekle("Dönem", "F003", "ekim sgk odendi mi", ve(tutar(K.y("F003", "SGK primi", "2026-10")["tutar_tl"]),
                                                   odendi_der(K.y("F003", "SGK primi", "2026-10")["odeme_tarihi"])))

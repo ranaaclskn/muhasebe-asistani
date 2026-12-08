@@ -347,6 +347,45 @@ def _yaklasanlara_planli_ekle(firma_id, satirlar, sorgu, parametreler):
     return hepsi, ek_not
 
 
+def yasal_siradakiler_cevabi(firma_id, sorgu):
+    """'Sıradaki ödememiz nedir?' ama ödenmemiş (gelecek tarihli) vergi/prim kaydı da planlı ödeme de yok
+    (ay başı: bu ayın beyannameleri henüz verilmedi). "Kayıtlarınızda yok" yerine yasal takvimdeki sıradaki
+    son günler + son 3 dönem ortalamasıyla tahmini tutar; gecikmiş borç varsa en başta hatırlatılır.
+    Tarih ve rakamlar kodla (model çağrılmaz)."""
+    from app.takvim import sonraki_son_tarih
+    sonlar = []
+    for tur in AYLIK_TURLER:
+        s = sonraki_son_tarih(tur, BUGUN)
+        if not s:
+            continue
+        gecmis = calistir("donem_gecmisi", firma_id, tur)
+        tahmin = round(sum(g["tutar_tl"] for g in gecmis) / len(gecmis), 2) if gecmis else None
+        sonlar.append((s[0], tur, s[1], tahmin))
+    if not sonlar:
+        return None
+    sonlar.sort()
+    if sorgu == "en_yakin":
+        sonlar = sonlar[:1]
+    satirlar = [f"- {tarih_tr(t)} · {tur} ({donem_tr(d)} dönemi)"
+                + (f": tahmini **{tl(m)}**" if m is not None else "") for t, tur, d, m in sonlar]
+    gecikmis = calistir("gecikmis", firma_id)
+    metin = ""
+    if gecikmis:
+        metin = (f"**Önce gecikmiş {len(gecikmis)} ödemeniz var:** "
+                 + ", ".join(f"{s['tur']} ({donem_tr(s['donem'])} dönemi) {tl(s['tutar_tl'])}, son tarih "
+                             f"{tarih_tr(s['son_odeme_tarihi'])}" for s in gecikmis)
+                 + ". Gecikme zammı işliyor; tutarı için “gecikmiş ödemelerimin faizi ne kadar?” diye "
+                 "sorabilirsiniz.\n\n")
+    metin += ("Önümüzdeki günlerde kayıtlı bir planlı ödemeniz yok; bu ayın vergi ve primleri de henüz tahakkuk "
+              "etmedi (beyannameler verilince oluşur). Yasal takvime göre "
+              + ("sıradaki ödemeniz:" if sorgu == "en_yakin" else "sıradaki ödemeleriniz:") + "\n\n"
+              + "\n".join(satirlar)
+              + "\n\n_Tutarlar son 3 dönemin ortalamasına göre tahmindir; kesin tutar beyanname verilince belli olur. "
+              "Son gün tatile denk gelirse ilk iş gününe kayar._")
+    return {"cevap": metin, "kaynaklar": [s["id"] for s in gecikmis] + ["vergi takvimi"], "satirlar": gecikmis,
+            "yontem": "son_tarih"}
+
+
 def son_tarih_cevabi(firma_id, tur, ay=None):
     """'KDV'mi en geç ne zaman ödemeliyim' / 'Aralık SGK priminin son günü'. Ödenmemiş kayıt varsa o; yoksa
     (ay başı) yasal son gün + tahmini tutar. Rakam ve tarih kodla."""
@@ -808,6 +847,21 @@ def _cevapla_kayit(soru, firma_id, niyet):
                            "kadar?” diye sorabilirsiniz.")
             r["kaynaklar"] = list(r.get("kaynaklar", [])) + [s["id"] for s in gecikmis]
         return r
+    if not satirlar and sorgu in ("yaklasanlar", "en_yakin"):  # kayıt yok ama yasal son günler belli
+        r = yasal_siradakiler_cevabi(firma_id, sorgu)
+        if r:
+            return r
+    if not satirlar and sorgu in ("planli_odemeler", "beklenen_tahsilatlar") and not any(parametreler):
+        # Yaklaşan kayıt yok ama bu ay tarihi geçmiş kayıt varsa onu da söyle ("yok" deyip susmasın)
+        yon = "Gider" if sorgu == "planli_odemeler" else "Gelir"
+        gecen = [r for r in planli_islemler(firma_id)
+                 if r["yon"] == yon and r["tarih"][:7] == BUGUN[:7] and r["tarih"] < BUGUN]
+        if gecen:
+            ne = "planlı ödeme" if yon == "Gider" else "beklenen tahsilat"
+            metin = (f"Bugünden sonra eklediğiniz {ne} yok. Bu ay tarihi geçmiş {len(gecen)} kaydınız var:\n\n"
+                     + "\n".join(satir_metni(r) for r in gecen) + "\n\n" + _EKLE.strip())
+            return {"cevap": metin, "kaynaklar": [f"plan#{r['id']}" for r in gecen], "satirlar": gecen,
+                    "yontem": "liste"}
     if not satirlar:  # Kural 4: model çağrılmaz
         bos = BOS_SONUC.get(sorgu)  # bazı sorgularda "kayıt yok" da bir cevaptır
         return {"cevap": bos or CEKIMSER, "kaynaklar": [], "satirlar": [],
