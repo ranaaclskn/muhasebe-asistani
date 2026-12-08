@@ -273,6 +273,16 @@ st.markdown("""
 [data-testid="stSidebar"] .st-key-yan_planli .stButton button { background:#fff !important; border:none !important;
     box-shadow:0 6px 16px rgba(0,0,0,.18); }
 [data-testid="stSidebar"] .st-key-yan_planli .stButton button:hover { background:#e9fbf8 !important; }
+/* Yan menü aylık rapor: koyu zeminde yarı saydam ay seçim kutusu + altında PDF düğmesi */
+.st-key-yan_rapor_kutu { gap:8px !important; }
+/* Streamlit 1.67 seçim kutusu react-aria ComboBox: kutu [role="group"], yazı <input> */
+.st-key-yan_rapor_kutu [data-testid="stSelectbox"] [role="group"] { background:rgba(255,255,255,.08) !important;
+    border:1px solid rgba(255,255,255,.35) !important; border-radius:10px !important; cursor:pointer; }
+.st-key-yan_rapor_kutu [data-testid="stSelectbox"] [role="group"]:hover { background:rgba(255,255,255,.14) !important; }
+.st-key-yan_rapor_kutu [data-testid="stSelectbox"] input { color:#fff !important; -webkit-text-fill-color:#fff;
+    font-weight:600; cursor:pointer; }
+.st-key-yan_rapor_kutu [data-testid="stSelectbox"] button { border:none !important; background:transparent !important; }
+.st-key-yan_rapor_kutu [data-testid="stSelectbox"] svg { color:#5eead4 !important; }
 .kpi { min-height:118px; }
 /* Aynı satırdaki özet kartları eşit boyda: kartın üst katmanları sütun yüksekliğini doldurur */
 [data-testid="stColumn"]:has(.kpi) *:has(> .kpi), [data-testid="stColumn"]:has(.kpi) *:has(.kpi) { height:100%; }
@@ -963,25 +973,20 @@ def rapor_dugmesi(firma_id, ay, anahtar, etiket="PDF raporu indir", tip="seconda
                        width="stretch")
 
 
-def rapor_bolumu(firma_id):
-    c1, c2, _ = st.columns([1.2, 1.2, 2], vertical_alignment="bottom")
-    ay = c1.selectbox("Rapor ayı", secilebilir_aylar(), format_func=donem_tr, key="rapor_ayi")
-    with c2:
-        rapor_dugmesi(firma_id, ay, "rapor_indir", "PDF indir", tip="primary")
-    st.caption(f"{donem_tr(ay)} için üç sayfalık yönetici özeti. Rakamlar paneldekiyle aynı fonksiyonlardan "
-               "hesaplanır; yapay zekâ modeli rakam üretmez.")
-    html('<div class="bolum-etiket">Raporun içeriği</div>')
-    st.markdown(f"""
-- **{donem_tr(ay)} özeti:** tahsilat, ödeme ve net; önceki aya göre değişim
-- **Dikkat edilmesi gerekenler:** gecikmiş ve yaklaşan ödemeler, müşteri yoğunlaşması
-- **Son 6 ay gelir–gider grafiği** ve ayın kalem dağılımı
-- **En büyük 5 müşteri ve satıcı**
-- **Nakit akış tablosu** (6 ay, kümülatif)
-- **Finansal sağlık puanı** ve bileşenleri
-- **Geciken ve 30 gün içinde ödenecekler**
-- **Açık alacaklar:** tahsil edilmemiş satış faturaları, vadesi geçenler önce
+RAPOR_ICERIGI = ("3 sayfalık yönetici özeti: ayın tahsilat/ödeme/net özeti, dikkat edilmesi gerekenler, "
+                 "6 ay gelir–gider grafiği, en büyük müşteri ve satıcılar, nakit akış tablosu, sağlık puanı, "
+                 "geciken ve yaklaşan ödemeler, açık alacaklar. Rakamlar paneldekiyle aynı fonksiyonlardan "
+                 "hesaplanır; yapay zekâ modeli rakam üretmez.")
 
-Uyarılar, sağlık puanı ve ödemeler rapor tarihindeki ({tarih_tr(BUGUN)}) güncel durumu gösterir.""")
+
+def yan_rapor_bolumu(firma_id):
+    """Yan menüde aylık rapor: ay seçilir, o ayın PDF'i indirilir (eskiden üst menüde ayrı 'Rapor' sekmesiydi)."""
+    with st.container(key="yan_rapor_kutu"):
+        ay = st.selectbox("Rapor ayı", secilebilir_aylar(), format_func=donem_tr, key="rapor_ayi",
+                          label_visibility="collapsed")
+        st.download_button(f"{donem_tr(ay)} raporu (PDF)", lambda: rapor_pdf(firma_id, ay),
+                           file_name=dosya_adi(firma_id, ay), mime="application/pdf",
+                           icon=":material/picture_as_pdf:", key="yan_rapor", width="stretch", help=RAPOR_ICERIGI)
 
 
 # ---------- 2g) MUHASEBECİ GÖRÜNÜMÜ: müşteri firmanın dosyasını aç (salt okunur) ----------
@@ -1075,13 +1080,12 @@ def firma_paneli(k, goruntulenen=None):
     # (Eskiden grafik ve sağlık kartı ana sayfada, diğer bölümler sayfanın altındaki sekmelerdeydi.)
     with st.container(key="ana_sekmeler"):
         (s_genel, s_gg, s_saglik, s_senaryo, s_nakit, s_hareket, s_takvim, s_cari, s_alacak, s_yuk, s_planli,
-         s_talep, s_rapor) = st.tabs([
+         s_talep) = st.tabs([
             ":material/dashboard: Genel bakış", ":material/bar_chart: Gelir – Gider",
             ":material/monitor_heart: Sağlık", ":material/tune: Senaryo", ":material/table_chart: Nakit akış",
             ":material/list_alt: Hareketler", ":material/calendar_month: Takvim", ":material/groups: Cariler",
             ":material/request_quote: Alacaklar", ":material/receipt_long: Yükümlülükler",
-            ":material/event: Planlı kayıtlar", ":material/outgoing_mail: Talepler",
-            ":material/picture_as_pdf: Rapor"])
+            ":material/event: Planlı kayıtlar", ":material/outgoing_mail: Talepler"])
     with s_genel:
         ozet_kartlari(firma_id, bu_ay, geciken, yaklasan, df, pencere)
         sol, sag = st.columns([1.25, 1], gap="medium")
@@ -1152,9 +1156,6 @@ def firma_paneli(k, goruntulenen=None):
                     hide_index=True, width="stretch")
             else:
                 st.caption("Henüz talebiniz yok.")
-    with s_rapor:
-        with st.container(key="sekme_rapor"):
-            rapor_bolumu(firma_id)
     html('<div class="alt-not">Demo prototip · Tüm firmalar ve rakamlar kurgusaldır · '
          'Veriler bu bilgisayarda işlenir</div>')
 
@@ -1381,8 +1382,8 @@ def yan_menu(k):
             if st.button("Planlı kayıt ekle", key="yan_planli", icon=":material/add_circle:", type="primary",
                          width="stretch", help="Kira, taksit, beklenen müşteri ödemesi gibi kendi kayıtlarınızı ekleyin"):
                 planli_penceresi(k, k["firma_id"])
-            html('<div class="yan-bolum">Rapor</div>')
-            rapor_dugmesi(k["firma_id"], varsayilan_ay(), "yan_rapor", f"{donem_tr(varsayilan_ay())} raporu (PDF)")
+            html('<div class="yan-bolum">Aylık rapor</div>')
+            yan_rapor_bolumu(k["firma_id"])
         elif st.session_state.get("acik_firma"):
             html('<div class="yan-bolum">Açık dosya</div>'
                  f'<div class="yan-satir"><span class="d" style="text-align:left">'
