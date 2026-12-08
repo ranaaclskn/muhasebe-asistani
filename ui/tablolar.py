@@ -17,13 +17,13 @@ SATIR_SINIFI = {"devir": "devir", "baslik": "baslik", "kalem": "kalem", "alt": "
 
 NAKIT_CSS = """
 <style>
-.nakit-kap { overflow:auto; border:1px solid var(--line, #e2e6ec); border-radius:6px; max-height:520px; }
-table.nakit { border-collapse:separate; border-spacing:0; width:100%; font-size:.82rem; color:#1f2937;
+.nakit-kap { overflow:auto; border:1px solid var(--line, #e2e6ec); border-radius:6px; max-height:max(300px, calc(100vh - var(--nakit-ust, 330px))); }
+table.nakit { border-collapse:separate; border-spacing:0; width:100%; font-size:.95rem; color:#1f2937;
               font-variant-numeric:tabular-nums; }
-table.nakit th, table.nakit td { padding:6px 10px; border-bottom:1px solid #eef0f4; white-space:nowrap; }
+table.nakit th, table.nakit td { padding:8px 12px; border-bottom:1px solid #eef0f4; white-space:nowrap; }
 table.nakit thead th { position:sticky; top:0; z-index:2; background:#12355b; color:#fff; font-weight:600;
-                       text-align:right; font-size:.78rem; }
-table.nakit thead th small { display:block; font-weight:400; color:#b9c8d8; font-size:.68rem; }
+                       text-align:right; font-size:.88rem; }
+table.nakit thead th small { display:block; font-weight:400; color:#b9c8d8; font-size:.76rem; }
 table.nakit th.kod, table.nakit td.kod { position:sticky; left:0; z-index:1; width:44px; text-align:center; }
 table.nakit th.ad, table.nakit td.ad { position:sticky; left:44px; z-index:1; text-align:left; min-width:210px;
                                         border-right:1px solid #e2e6ec; }
@@ -34,10 +34,10 @@ table.nakit td.plan { background:#fafbfd; }
 table.nakit td.top { font-weight:700; border-left:1px solid #e2e6ec; }
 table.nakit .eksi { color:#b42318; }
 table.nakit .bos { color:#c3c8d0; }
-table.nakit tr.baslik td { background:#eef1f5 !important; color:#52606d; font-weight:700; font-size:.72rem;
+table.nakit tr.baslik td { background:#eef1f5 !important; color:#52606d; font-weight:700; font-size:.8rem;
                            letter-spacing:.07em; }
 table.nakit tr.kalem td { font-weight:600; }
-table.nakit tr.alt td { color:#52606d; font-size:.8rem; }
+table.nakit tr.alt td { color:#52606d; font-size:.9rem; }
 table.nakit tr.alt td.ad { padding-left:26px; }
 table.nakit tr.devir td { background:#f8f9fb !important; color:#52606d; font-style:italic; }
 table.nakit tr.t-giris td { background:#eaf5ec !important; font-weight:700; border-top:1px solid #b9dfc3; }

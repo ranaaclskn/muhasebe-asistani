@@ -155,15 +155,15 @@ st.markdown("""
 /* Titreme düzeltmesi: kutunun kendi kaydırma çubuğu yok (tablo zaten kendi içinde kayar). overflow:auto iken
    tablo kutuyu doldurunca çubuk çıkıyor -> tablo küçülüyor -> çubuk kayboluyor -> tablo büyüyor döngüsü oluyordu. */
 [class*="st-key-tablo_"] { overflow:hidden !important; }
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_hareket) { flex:0 0 max(200px, calc(100vh - 553px)) !important;
-    height:max(200px, calc(100vh - 553px)) !important; }
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_yukumluluk) { flex:0 0 max(180px, calc(100vh - 582px)) !important;
-    height:max(180px, calc(100vh - 582px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_hareket) { flex:0 0 max(200px, calc(100vh - 556px)) !important;
+    height:max(200px, calc(100vh - 556px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_yukumluluk) { flex:0 0 max(180px, calc(100vh - 585px)) !important;
+    height:max(180px, calc(100vh - 585px)) !important; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-tablo_alacak),
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_musteri) { flex:0 0 max(160px, calc(100vh - 712px)) !important;
-    height:max(160px, calc(100vh - 712px)) !important; }
-[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_ekstre) { flex:0 0 max(150px, calc(100vh - 676px)) !important;
-    height:max(150px, calc(100vh - 676px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_musteri) { flex:0 0 max(160px, calc(100vh - 716px)) !important;
+    height:max(160px, calc(100vh - 716px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_ekstre) { flex:0 0 max(150px, calc(100vh - 716px)) !important;
+    height:max(150px, calc(100vh - 716px)) !important; }
 /* Planlı kayıtlar: üstte form şeridi, altta tablo (yükseklik pencereye göre) */
 .st-key-planli_form_kart { background:linear-gradient(180deg, #f3fbfa, #f7f9fc); border:1px solid #d5efeb;
     border-radius:12px; padding:14px 18px 6px !important; margin-bottom:6px; }
@@ -172,6 +172,10 @@ st.markdown("""
 .planli-form-bas .aciklama { color:var(--muted); font-size:.84rem; }
 [data-testid="stLayoutWrapper"]:has(> .st-key-tablo_planli) { flex:0 0 max(150px, calc(100vh - 618px)) !important;
     height:max(150px, calc(100vh - 618px)) !important; }
+/* Senaryo grafiği pencereye göre (grafik height="container"); takvim ve nakit tablosu ölçü değişkenleri */
+.st-key-sekme_senaryo [data-testid="stVegaLiteChart"] { height:clamp(200px, calc(100vh - 604px), 600px) !important; }
+.st-key-sekme_takvim { --takvim-ust:442px; }
+.st-key-sekme_nakit { --nakit-ust:364px; }
 /* Genel bakış sağ sütun (Uyarılar / Yaklaşanlar sekmeleri) asistan kartıyla aynı boyda; içerik kendi içinde kayar */
 .st-key-sag_sekmeler [role="tabpanel"] { height:max(425px, calc(100vh - 416px)); overflow-y:auto; overflow-x:hidden;
     padding-right:4px; }
@@ -191,8 +195,8 @@ st.markdown("""
 /* Gelir–gider özeti ve dağılım */
 .ozet3 { display:grid; grid-template-columns:repeat(3, 1fr); border:1px solid var(--line); border-radius:6px; margin:12px 0 6px; }
 .ozet3 > div { padding:9px 10px; min-width:0; } .ozet3 > div + div { border-left:1px solid var(--line); }
-.ozet3 .e { color:var(--muted); font-size:.68rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
-.ozet3 .d { color:var(--ink); font-weight:700; font-size:.9rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ozet3 .e { color:var(--muted); font-size:.76rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
+.ozet3 .d { color:var(--ink); font-weight:700; font-size:1.05rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .ozet3 .d.iyi { color:var(--good); } .ozet3 .d.kotu { color:var(--bad); }
 .dagilim .satir { padding:6px 0; font-size:.84rem; color:var(--ink); }
 .dagilim .ust { display:flex; justify-content:space-between; gap:10px; margin-bottom:4px; }
@@ -1021,8 +1025,9 @@ def cari_bolumu(firma_id):
 def saglik_bolumu(firma_id):
     g = gostergeler(firma_id)
     html(saglik_html(g))
-    st.caption(f"Son {g['ay_sayisi']} ayın gerçekleşen hareketlerinden kurallarla hesaplanan demo göstergedir; "
-               "resmî bir kredi notu ya da derecelendirme değildir. Planlı kayıtlar dahil edilmez.")
+    st.caption(f"Son {g['ay_sayisi']} ayın gerçekleşen hareketlerinden hesaplanan demo göstergedir.",
+               help="Kurallarla hesaplanır; resmî bir kredi notu ya da derecelendirme değildir. Planlı kayıtlar dahil "
+                    "edilmez.")
 
 
 def senaryo_bolumu(firma_id):
@@ -1041,8 +1046,8 @@ def senaryo_bolumu(firma_id):
          f'<small>({"+" if fark > 0 else ""}{kisa_tl(fark)})</small></div></div></div>')
     st.altair_chart(senaryo_grafigi(s), width="stretch")
     st.caption(f"Taban: {', '.join(ay_adi(a) for a in s['taban_aylar'])} ortalaması · {s['calisan']} çalışan · "
-               "Varsayımlar: KDV satışla, SGK ve muhtasar maaşla orantılı değişir; geçici vergi son 6 ayın aylık "
-               "ortalaması; planlı kayıtlar kendi aylarına eklenir. Tahmindir.")
+               "Tahmindir.", help="Varsayımlar: KDV satışla, SGK ve muhtasar maaşla orantılı değişir; geçici vergi "
+               "son 6 ayın aylık ortalaması; planlı kayıtlar kendi aylarına eklenir.")
 
 
 # ---------- 2) FİRMA PANELİ ----------

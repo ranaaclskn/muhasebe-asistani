@@ -18,60 +18,61 @@ ANALIZ_CSS = """
 .uyari-kutu { display:flex; gap:10px; align-items:flex-start; padding:9px 12px; border-radius:6px; margin-bottom:6px;
          border:1px solid #e2e6ec; border-left-width:4px; background:#fff; }
 .uyari-kutu .ikon { font-family:'Material Symbols Rounded'; font-size:20px; line-height:1.1; }
-.uyari-kutu .b { font-weight:700; font-size:.86rem; color:#1f2937; } .uyari-kutu .d { font-size:.78rem; color:#6b7280; }
+.uyari-kutu .b { font-weight:700; font-size:.95rem; color:#1f2937; } .uyari-kutu .d { font-size:.86rem; color:#6b7280; }
 .uyari-kutu.s-kritik { border-left-color:#b42318; background:#fdf6f5; } .uyari-kutu.s-kritik .ikon { color:#b42318; }
 .uyari-kutu.s-uyari { border-left-color:#d29b00; background:#fffbf0; } .uyari-kutu.s-uyari .ikon { color:#9a6700; }
 .uyari-kutu.s-bilgi { border-left-color:#2a78d6; background:#f5f9fe; } .uyari-kutu.s-bilgi .ikon { color:#2a78d6; }
 .uyari-kutu.s-iyi { border-left-color:#1a7f37; background:#f3faf5; } .uyari-kutu.s-iyi .ikon { color:#1a7f37; }
 
-.takvim { display:grid; grid-template-columns:repeat(7, 1fr); border:1px solid #e2e6ec; border-radius:6px;
-          overflow:hidden; font-size:.76rem; }
-.takvim .gb { background:#12355b; color:#fff; font-weight:600; text-align:center; padding:6px 0; font-size:.74rem; }
-.takvim .gun { min-height:78px; border-top:1px solid #eef0f4; border-left:1px solid #eef0f4; padding:4px 5px;
+.takvim { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); border:1px solid #e2e6ec; border-radius:6px;
+          overflow:hidden; font-size:.9rem; }
+.takvim .gb { background:#12355b; color:#fff; font-weight:600; text-align:center; padding:7px 0; font-size:.86rem; }
+/* gün yüksekliği pencereye göre: takvim (5 ya da 6 hafta) ekranı doldurur (--hafta takvim_html'de) */
+.takvim .gun { height:max(74px, calc((100vh - var(--takvim-ust, 390px)) / var(--hafta, 5))); overflow-y:auto; border-top:1px solid #eef0f4; border-left:1px solid #eef0f4; padding:4px 5px;
                background:#fff; }
 .takvim .gun:nth-child(7n+1) { border-left:none; }
 .takvim .gun.disari { background:#f8f9fb; color:#b5bcc6; }
 .takvim .gun.hs { background:#fbfcfd; }
 .takvim .gun .no { font-weight:600; color:#52606d; margin-bottom:3px; }
 .takvim .gun.bugun { box-shadow: inset 0 0 0 2px #12355b; } .takvim .gun.bugun .no { color:#12355b; }
-.takvim .olay { border-radius:3px; padding:1px 5px; margin-bottom:2px; white-space:nowrap; overflow:hidden;
-                text-overflow:ellipsis; font-size:.7rem; border-left:3px solid; }
+.takvim .olay { border-radius:3px; padding:2px 6px; margin-bottom:3px; white-space:normal; overflow:hidden; line-height:1.3;
+                text-overflow:ellipsis; font-size:.82rem; border-left:3px solid; }
 .olay.Gecikti { background:#fdecea; border-color:#b42318; color:#8a1c12; }
 .olay.Bekliyor { background:#fff6db; border-color:#d29b00; color:#7a5300; }
 .olay.Ödendi { background:#eef7f0; border-color:#8cc79b; color:#52606d; }
 .olay.Plan { background:#eef4fc; border-color:#2a78d6; color:#1c4f8f; }
 .olay.Tahsilat { background:#e8f6ee; border-color:#1a7f37; color:#14632b; }
-.lejant { display:flex; gap:12px; flex-wrap:wrap; font-size:.74rem; color:#52606d; margin:6px 0; }
+.lejant { display:flex; gap:14px; flex-wrap:wrap; font-size:.86rem; color:#52606d; margin:6px 0; }
 .lejant span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px;
                        margin-right:5px; vertical-align:-1px; background:var(--r); }
 
 .kova { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; margin:4px 0 10px; }
 .kova div { border:1px solid #e2e6ec; border-radius:6px; padding:8px 10px; background:#fff; }
-.kova .e { font-size:.7rem; color:#6b7280; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
-.kova .t { font-weight:700; font-variant-numeric:tabular-nums; } .kova .a { font-size:.74rem; color:#6b7280; }
+.kova .e { font-size:.78rem; color:#6b7280; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.kova .t { font-weight:700; font-variant-numeric:tabular-nums; } .kova .a { font-size:.84rem; color:#6b7280; }
 .kova .k1 { border-top:3px solid #8cc79b; } .kova .k2 { border-top:3px solid #d29b00; }
 .kova .k3 { border-top:3px solid #e0703a; } .kova .k4 { border-top:3px solid #b42318; }
 
-.saglik { display:grid; grid-template-columns:210px 1fr; gap:22px; align-items:center; }
+.saglik { display:grid; grid-template-columns:250px 1fr; gap:30px; align-items:center; }
 .saglik.ozet { grid-template-columns:150px 1fr; gap:18px; }
 .saglik.ozet .halka { width:140px; height:140px; } .saglik.ozet .halka > div { width:104px; height:104px; }
 .saglik.ozet .halka .p { font-size:2rem; }
-.halka { width:170px; height:170px; border-radius:50%; display:grid; place-items:center; margin:auto;
+.halka { width:210px; height:210px; border-radius:50%; display:grid; place-items:center; margin:auto;
          background:conic-gradient(var(--renk) calc(var(--p) * 1%), #e9edf2 0); }
-.halka > div { width:128px; height:128px; border-radius:50%; background:#fff; display:grid; place-items:center;
+.halka > div { width:160px; height:160px; border-radius:50%; background:#fff; display:grid; place-items:center;
                text-align:center; }
-.halka .p { font-size:2.3rem; font-weight:800; color:#1f2937; line-height:1; }
-.halka .l { font-size:.78rem; font-weight:700; color:var(--renk); text-transform:uppercase; letter-spacing:.06em; }
-.bilesen { margin-bottom:9px; } .bilesen .ust { display:flex; justify-content:space-between; font-size:.82rem; }
+.halka .p { font-size:2.8rem; font-weight:800; color:#1f2937; line-height:1; }
+.halka .l { font-size:.9rem; font-weight:700; color:var(--renk); text-transform:uppercase; letter-spacing:.06em; }
+.bilesen { margin-bottom:9px; } .bilesen .ust { display:flex; justify-content:space-between; font-size:.98rem; }
 .bilesen .ust b { color:#1f2937; } .bilesen .ust span { color:#6b7280; font-variant-numeric:tabular-nums; }
-.bilesen .cubuk { height:7px; background:#eef1f5; border-radius:4px; overflow:hidden; margin:3px 0 2px; }
+.bilesen .cubuk { height:9px; background:#eef1f5; border-radius:4px; overflow:hidden; margin:3px 0 2px; }
 .bilesen .cubuk i { display:block; height:100%; background:#12355b; border-radius:4px; }
-.bilesen .ac { font-size:.72rem; color:#8a94a3; }
-.metrikler { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:12px; }
-.metrik { border:1px solid #e2e6ec; border-radius:6px; padding:9px 12px; background:#fff; }
-.metrik .e { font-size:.7rem; color:#6b7280; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
-.metrik .d { font-size:1.15rem; font-weight:800; color:#1f2937; font-variant-numeric:tabular-nums; }
-.metrik .a { font-size:.72rem; color:#8a94a3; }
+.bilesen .ac { font-size:.84rem; color:#8a94a3; }
+.metrikler { display:grid; grid-template-columns:repeat(auto-fit, minmax(175px, 1fr)); gap:10px; margin-top:10px; }
+.metrik { border:1px solid #e2e6ec; border-radius:8px; padding:12px 16px; background:#fff; }
+.metrik .e { font-size:.8rem; color:#6b7280; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.metrik .d { font-size:1.4rem; font-weight:800; color:#1f2937; font-variant-numeric:tabular-nums; }
+.metrik .a { font-size:.84rem; color:#8a94a3; }
 .pay { display:inline-block; height:8px; background:#2a78d6; border-radius:2px; vertical-align:middle; margin-right:6px; }
 </style>
 """
@@ -101,7 +102,8 @@ def takvim_html(yil, ay, olaylar, firma_kisa=None):
         gunluk.setdefault(o["tarih"], []).append(o)
     bugun = date.fromisoformat(BUGUN)
     hucreler = [f'<div class="gb">{g}</div>' for g in GUNLER]
-    for hafta in calendar.Calendar(firstweekday=0).monthdatescalendar(yil, ay):
+    haftalar = calendar.Calendar(firstweekday=0).monthdatescalendar(yil, ay)
+    for hafta in haftalar:
         for g in hafta:
             sinif = "gun" + (" disari" if g.month != ay else "") + (" bugun" if g == bugun else "") + \
                     (" hs" if g.weekday() >= 5 else "")
@@ -114,7 +116,8 @@ def takvim_html(yil, ay, olaylar, firma_kisa=None):
                            f'<b>{kisa(o["tutar"])}</b></div>')
             hucreler.append(f'<div class="{sinif}"><div class="no">{g.day}</div>{ic}</div>')
     lejant = "".join(f'<span style="--r:{r}">{d}</span>' for d, r in DURUM_RENK.items())
-    return ANALIZ_CSS + f'<div class="lejant">{lejant}</div><div class="takvim">{"".join(hucreler)}</div>'
+    return (ANALIZ_CSS + f'<div class="lejant">{lejant}</div>'
+            f'<div class="takvim" style="--hafta:{len(haftalar)}">{"".join(hucreler)}</div>')
 
 
 def ay_adi(ay):
@@ -186,7 +189,7 @@ def saglik_html(g, ozet=False):
         kartlar = ""
     return (ANALIZ_CSS + f'<div class="saglik{" ozet" if ozet else ""}"><div class="halka" style="--p:{g["puan"]};--renk:{renk}"><div>'
             f'<div><div class="p">{g["puan"]}</div><div class="l">{g["etiket"]}</div>'
-            f'<div style="font-size:.7rem;color:#8a94a3">/ 100</div></div></div></div><div>{bilesen}</div></div>'
+            f'<div style="font-size:.82rem;color:#8a94a3">/ 100</div></div></div></div><div>{bilesen}</div></div>'
             + (f'<div class="metrikler">{kartlar}</div>' if kartlar else ""))
 
 
@@ -198,14 +201,15 @@ def senaryo_grafigi(s):
     df = pd.DataFrame(satirlar)
     sira = [ay_adi(r["ay"]) for r in s["aylar"]]
     renk = alt.Color("Seri:N", scale=alt.Scale(domain=["Mevcut gidişat", "Senaryo"], range=["#8a94a3", "#2a78d6"]),
-                     legend=alt.Legend(orient="bottom", title=None))
+                     legend=alt.Legend(orient="bottom", title=None, labelFontSize=14))
     taban = alt.Chart(df).encode(
-        x=alt.X("Ay:N", sort=sira, title=None, axis=alt.Axis(labelAngle=0, labelColor="#64748b")),
+        x=alt.X("Ay:N", sort=sira, title=None, axis=alt.Axis(labelAngle=0, labelColor="#64748b", labelFontSize=14)),
         y=alt.Y("Birikmiş nakit:Q", title=None, axis=alt.Axis(
-            labelExpr="format(datum.value / 1000, ',.0f') + ' bin'", labelColor="#64748b", gridColor="#eceef4")),
+            labelExpr="format(datum.value / 1000, ',.0f') + ' bin'", labelColor="#64748b", gridColor="#eceef4",
+            labelFontSize=13)),
         color=renk, strokeDash=alt.StrokeDash("Seri:N", scale=alt.Scale(
             domain=["Mevcut gidişat", "Senaryo"], range=[[5, 4], [1, 0]]), legend=None),
         tooltip=[alt.Tooltip("Ay:N"), alt.Tooltip("Seri:N"), alt.Tooltip("Birikmiş nakit:Q", format=",.0f")])
     sifir = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color="#94a3b8").encode(y="y:Q")
     return (alt.layer(taban.mark_line(strokeWidth=2.5), taban.mark_point(filled=True, size=60), sifir)
-            .properties(height=250).configure_view(stroke=None))
+            .properties(height="container").configure_view(stroke=None))
