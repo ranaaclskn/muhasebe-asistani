@@ -803,7 +803,7 @@ def _cevapla_kayit(soru, firma_id, niyet):
         return tahsilat_cevabi(firma_id, *parametreler)
     if sorgu == "gun_icinde":  # 'bu hafta / önümüzdeki 7 gün' -> aralık KODLA (niyet.gun_araligi)
         return gun_icinde_cevabi(firma_id, *parametreler)
-    if sorgu in ("saglik", "cari", "senaryo", "uyarilar", "alacak", "stok", "kar_zarar", "ciro", "tahsil_edilen", "kayit_disi", "alis"):  # panel analizleri (döngüsel import olmasın diye burada)
+    if sorgu in ("saglik", "cari", "senaryo", "uyarilar", "alacak", "stok", "kar_zarar", "ciro", "ciro_ay", "tahsil_edilen", "kayit_disi", "alis"):  # panel analizleri (döngüsel import olmasın diye burada)
         from app.analiz_sorulari import analiz_cevabi
         return analiz_cevabi(soru, firma_id, sorgu, parametreler)
     if sorgu == "gecikme_orani":  # genel oran / hesaplama sorusu: config'teki resmî oran

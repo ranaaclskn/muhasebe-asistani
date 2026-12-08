@@ -49,7 +49,8 @@ CIRO = (r"\bciro|hasılat|satış(?:lar|ları|larım|larımız|ımız|ım)?\s+(?
         r"toplam satış|(?:aylık|yıllık|ortalama|bu yılki?|bu seneki?|geçen yılki?)\s+(?:\w+\s+)?satış|ne kadar satış|"
         r"satış gelir|\bsatışlarım(?:ız)?\b|"
         r"en (?:çok|fazla|yüksek|iyi|az|düşük|kötü) (?:\w+ )?satış\w* (?:\w+ )?ay(?:ı|lar|ım)?\b|"
-        r"hangi ay\w* (?:\w+ )?(?:satış|ciro)|\bgelir(?:im|imiz|lerim|lerimiz)\b(?!.*(?:vergi|gider))")
+        r"hangi ay\w* (?:\w+ )?(?:satış|ciro)|\bgelir(?:im|imiz|lerim|lerimiz)\b(?!.*(?:vergi|gider))|"
+        r"satış\w*\s+(?:\w+\s+)?tahmin|ne kadar satış\w* yap")
 # ÖDEMESİ ALINAN (tahsil edilmiş) faturalar: model "kayıtlarınızda yok" diyordu. Ay adı geçerse ("kasımda tahsil
 # edilen") o ayın tahsilatı (tahsilat_ay) cevaplar. Olumsuzlar ("alınmamış", "edilmemiş") bu kalıba uymaz.
 TAHSIL_EDILEN = (r"(?:ödemesi|parası|bedeli|tahsilatı)\s+(?:alınan|alınmış|yapılan|yapılmış|gelen|gelmiş|tahsil edilen|"
@@ -69,7 +70,7 @@ ALIS = (r"alış fatura\w*|alım fatura\w*|tedarikçi fatura\w*|gider fatura\w*|
 CARI_IS = (r"\bile\b (?:\w+ )?(?:ne kadar|kaç|toplam) (?:\w+ )?(?:iş|alışveriş|ticaret|işlem|fatura)\w*|"
            r"\bile (?:olan )?(?:işlem|ticaret|alışveriş)\w*|(?:ne kadar|kaç) (?:liralık )?iş (?:yapt|yapmış)")
 # Bu analizler, tahsilat / bordro gibi erken kod yollarından ÖNCE denenir (akis.niyet_dugumu)
-ONCELIKLI = {"stok", "kar_zarar", "ciro", "tahsil_edilen", "kayit_disi", "alis"}
+ONCELIKLI = {"stok", "kar_zarar", "ciro", "ciro_ay", "tahsil_edilen", "kayit_disi", "alis"}
 
 
 def _kucuk(metin):
@@ -85,6 +86,17 @@ def _ay_var(s):
     return _soru_ayi(s)
 
 
+def ciro_ayi(s):
+    """BU AY / GELECEK AY cirosu ("bu ayki ciromuz ne kadar tahmini", "ocak satış tahmini") -> ay ('2026-12'), yoksa
+    None. Eski "ayın faturaları" yolu bu ayda/ileri ayda boş kaldığı için soru VERGİ tahminine düşüyordu (8 Ara sunum
+    provası). Geçmiş ay adı ("Kasım cirosu") ayın fatura listesinde kalır."""
+    from app import db
+    ay = _ay_var(s)
+    if re.search(CIRO, s) and ay and ay >= db.BUGUN[:7] and not re.search(r"tahsil|alaca|['’]", s):
+        return ay
+    return None
+
+
 def analiz_kalibi(soru):
     """Analiz sorusu ise niyet sözlüğü, değilse None."""
     s = _kucuk(soru)
@@ -93,6 +105,10 @@ def analiz_kalibi(soru):
         return {"niyet": "kayit", "sorgu": "kayit_disi", "parametreler": [], "duzeltme": "kasa/banka/kredi kalıbı"}
     if re.search(STOK, s):  # senaryodan da önce: "stok azalırsa ne olur" de stok kaydı sorusudur
         return {"niyet": "kayit", "sorgu": "stok", "parametreler": [], "duzeltme": "stok kalıbı"}
+    # "gelecek ay ciromuz ne olur": koşul yok, yalnız "ne olur" -> senaryo değil, ay cirosu tahmini
+    ay_ciro = ciro_ayi(s)
+    if ay_ciro and not re.search(r"%|yüzde|\w+(?:ırsa|irse|ursa|ürse|arsa|erse)\b|\bolsa\b|senaryo|varsay", s):
+        return {"niyet": "kayit", "sorgu": "ciro_ay", "parametreler": [ay_ciro], "duzeltme": "bu/gelecek ay ciro kalıbı"}
     # SENARYO: koşul eki + iş değişkeni ("satışlar %10 düşerse", "2 kişi işe alırsam", "maliyetler artarsa")
     if re.search(KOSUL, s) and re.search(DEGISKEN, s) and not re.search(r"ödersem|ödemezsem|verirsem|vermezsem", s):
         return {"niyet": "kayit", "sorgu": "senaryo", "parametreler": [], "duzeltme": "senaryo kalıbı"}
@@ -127,6 +143,10 @@ def analiz_kalibi(soru):
         return {"niyet": "kayit", "sorgu": "kar_zarar", "parametreler": [], "duzeltme": "kâr-zarar kalıbı"}
     if re.search(CIRO, s) and not re.search(r"tahsil|alaca|['’]", s) and not _ay_var(s):
         return {"niyet": "kayit", "sorgu": "ciro", "parametreler": [], "duzeltme": "ciro kalıbı"}
+    # BU AY / GELECEK AY cirosu ("bu ayki ciromuz ne kadar tahmini", "ocak satış tahmini"): eski "ayın faturaları"
+    # yolu bu ayda/ileri ayda boş kaldığı için soru VERGİ tahminine düşüyordu (8 Ara sunum provası). Geçmiş ay adı
+    # ("Kasım cirosu") ayın fatura listesinde kalır.
+
     if re.search(ALIS, s) and re.search(r"toplam|ne kadar|kaç|tutar|özet|yıl|sene|aylık|liste|göster", s) \
             and not re.search(r"tahsil|ödenmemiş|vadesi|['’]", s) and not _ay_var(s) and not re.search(KOSUL, s):
         return {"niyet": "kayit", "sorgu": "alis", "parametreler": [], "duzeltme": "alış toplamı kalıbı"}
@@ -530,6 +550,40 @@ def _bilanco_metni(firma_id, donem_kari):
             f"- Dönem kârı (bugüne kadar, vergi öncesi): {_tl(donem_kari)}")
 
 
+def ciro_ay_cevabi(firma_id, ay=None):
+    """Bu ayın ya da gelecek bir ayın cirosu: bu ay için bugüne kadar kesilen satış faturaları + ay sonu tahmini;
+    gelecek ay için yalnız tahmin. Tahmin = son 3 tamamlanmış ayın satış ortalaması (kâr-zarar ile aynı taban).
+    Planlı tahsilatlar ciro değildir (tahsilattır), eklenmez. Rakamlar kodla."""
+    from app import db
+    from app.analiz import kar_zarar
+    from app.kayit import donem_tr, tarih_tr, tl
+    ay = ay or db.BUGUN[:7]
+    k = kar_zarar(firma_id, db.BUGUN[:4])
+    taban = [a for a in k["taban_aylar"] if a in k["aylar"]]
+    ort = round(sum(k["aylar"][a]["satis"] for a in taban) / len(taban), 2) if taban else None
+    taban_adi = f"{donem_tr(taban[0]).split()[0]}–{donem_tr(taban[-1])}" if taban else ""
+    if ay == db.BUGUN[:7]:
+        m = k["aylar"].get(ay, {"satis": 0, "satis_adet": 0})
+        metin = (f"**{donem_tr(ay)} cirosu** (satış faturaları, bugüne kadar — {tarih_tr(db.BUGUN)}): "
+                 f"**{tl(m['satis'])}** ({m['satis_adet']} fatura)."
+                 if m["satis_adet"] else
+                 f"**{donem_tr(ay)}** içinde bugüne kadar ({tarih_tr(db.BUGUN)}) satış faturası kesilmemiş.")
+        if ort is not None:
+            metin += (f"\n\nAy sonu tahmini: yaklaşık **{tl(max(ort, m['satis']))}** "
+                      f"(son 3 tamamlanmış ayın ortalaması, {taban_adi}: {tl(ort)}).")
+    else:
+        if ort is None:
+            return {"cevap": "Tahmin için yeterli satış geçmişi yok.", "kaynaklar": [], "satirlar": [],
+                    "yontem": "analiz"}
+        metin = (f"**{donem_tr(ay)} ciro tahmini:** yaklaşık **{tl(ort)}** "
+                 f"(son 3 tamamlanmış ayın satış ortalaması, {taban_adi}).")
+    if ort is not None:
+        metin += ("\n\n_Bu bir tahmindir: satış faturaları kesildikçe kesinleşir. Planlı tahsilatlar ciroya "
+                  "eklenmez; bu ay beklenen paralar için “bu ay kimden para gelecek?” diye sorabilirsiniz._")
+    return {"cevap": metin, "kaynaklar": [f"analiz: ciro {ay}"] + [f"analiz: ciro {a}" for a in taban],
+            "satirlar": [], "yontem": "analiz"}
+
+
 def ciro_cevabi(firma_id, soru):
     from app import db
     from app.analiz import kar_zarar
@@ -689,6 +743,8 @@ def analiz_cevabi(soru, firma_id, sorgu, parametreler):
         return kar_zarar_cevabi(firma_id, soru)
     if sorgu == "ciro":
         return ciro_cevabi(firma_id, soru)
+    if sorgu == "ciro_ay":
+        return ciro_ay_cevabi(firma_id, *(parametreler or [None]))
     if sorgu == "tahsil_edilen":
         return tahsil_edilen_cevabi(firma_id, soru)
     if sorgu == "alacak":
