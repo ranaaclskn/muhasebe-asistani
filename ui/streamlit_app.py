@@ -54,7 +54,7 @@ st.markdown("""
 :root { --brand:#12355b; --ink:#1f2937; --muted:#6b7280; --line:#e2e6ec; --bg:#f4f6f9;
         --good:#1a7f37; --bad:#b42318; --warn:#9a6700; }
 .stApp { background: var(--bg); }
-.block-container { padding-top: 1rem; padding-bottom: 2rem; max-width: 1420px; }
+.block-container { padding-top: 1rem; padding-bottom: .75rem; max-width: 1420px; }
 [data-testid="stHeader"] { background: transparent; }
 .sayisal { font-variant-numeric: tabular-nums; }
 
@@ -149,11 +149,25 @@ st.markdown("""
 /* Asistan (giriş kutusu dahil) ilk ekrana sığsın: sohbet alanının yüksekliği ekran boyuna göre.
    Streamlit sabit yüksekliği kutunun üst katmanına (stLayoutWrapper) flex ile verir; onu eziyoruz. */
 [data-testid="stLayoutWrapper"]:has(> .st-key-sohbet_kutu) {
-    flex:0 0 max(260px, calc(100vh - 600px)) !important; height:max(260px, calc(100vh - 600px)) !important; }
-/* Gelir–Gider tek ekran: grafik yüksekliği pencereye göre (üst bar + menü + başlık + özet + alt not ≈ 585px),
+    flex:0 0 max(200px, calc(100vh - 641px)) !important; height:max(200px, calc(100vh - 641px)) !important; }
+/* Tek ekran: tablo kutularının yüksekliği pencereye göre (ekran_kutusu; 900px yüksekte ölçülerek ayarlandı).
+   Streamlit sabit yüksekliği kutunun üst katmanına (stLayoutWrapper) verir; onu eziyoruz. */
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_hareket) { flex:0 0 max(200px, calc(100vh - 553px)) !important;
+    height:max(200px, calc(100vh - 553px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_yukumluluk) { flex:0 0 max(180px, calc(100vh - 582px)) !important;
+    height:max(180px, calc(100vh - 582px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_alacak),
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_musteri) { flex:0 0 max(160px, calc(100vh - 712px)) !important;
+    height:max(160px, calc(100vh - 712px)) !important; }
+[data-testid="stLayoutWrapper"]:has(> .st-key-tablo_ekstre) { flex:0 0 max(150px, calc(100vh - 676px)) !important;
+    height:max(150px, calc(100vh - 676px)) !important; }
+/* Genel bakış sağ sütun (Uyarılar / Yaklaşanlar sekmeleri) asistan kartıyla aynı boyda; içerik kendi içinde kayar */
+.st-key-sag_sekmeler [role="tabpanel"] { height:max(425px, calc(100vh - 416px)); overflow-y:auto; overflow-x:hidden;
+    padding-right:4px; }
+/* Gelir–Gider tek ekran: grafik yüksekliği pencereye göre (üst bar + menü + başlık + özet ≈ 507px),
    sağdaki gider dağılımı da aynı yükseklikte kendi içinde kayar */
-.st-key-grafik_kart [data-testid="stVegaLiteChart"] { height:clamp(190px, calc(100vh - 585px), 560px) !important; }
-.st-key-grafik_kart [role="tabpanel"] { height:clamp(170px, calc(100vh - 555px), 590px); overflow-y:auto;
+.st-key-grafik_kart [data-testid="stVegaLiteChart"] { height:clamp(190px, calc(100vh - 507px), 600px) !important; }
+.st-key-grafik_kart [role="tabpanel"] { height:clamp(170px, calc(100vh - 477px), 630px); overflow-y:auto;
     overflow-x:hidden; }
 .st-key-oneriler button { background:#fff !important; border:1px solid var(--line) !important;
                           color:var(--ink) !important; min-height:0 !important; padding:3px 9px !important; }
@@ -214,13 +228,13 @@ st.markdown("""
 
 /* Üst bar: lacivert geçiş + turkuaz parıltı */
 .ust-bar { background:linear-gradient(120deg, #0d2744 0%, #12355b 55%, #1b4d7e 100%); border:none; border-radius:16px;
-           padding:18px 24px; box-shadow:0 10px 28px rgba(13,39,68,.22); position:relative; overflow:hidden; }
+           padding:11px 24px; box-shadow:0 10px 28px rgba(13,39,68,.22); position:relative; overflow:hidden; }
 .ust-bar::after { content:""; position:absolute; right:-80px; top:-120px; width:320px; height:320px; border-radius:50%;
                   background:radial-gradient(circle, rgba(20,184,166,.35), transparent 65%); pointer-events:none; }
 .ust-bar > div { position:relative; z-index:1; }
 .ust-bar .ust-etiket { display:inline-block; color:#5eead4; background:rgba(20,184,166,.14); border:1px solid rgba(94,234,212,.3);
-                       padding:2px 10px; border-radius:999px; margin-bottom:6px; }
-.ust-bar .unvan { color:#fff; font-size:1.5rem; letter-spacing:-.01em; }
+                       padding:1px 10px; border-radius:999px; margin-bottom:3px; }
+.ust-bar .unvan { color:#fff; font-size:1.4rem; letter-spacing:-.01em; line-height:1.2; }
 .ust-bar .meta { color:#b6c6d9; }
 .ust-bar .sag { color:#b6c6d9; }
 .ust-bar .sag b { color:#fff; font-size:.95rem; }
@@ -287,11 +301,11 @@ st.markdown("""
     font-weight:600; cursor:pointer; }
 .st-key-yan_rapor_kutu [data-testid="stSelectbox"] button { border:none !important; background:transparent !important; }
 .st-key-yan_rapor_kutu [data-testid="stSelectbox"] svg { color:#5eead4 !important; }
-.kpi { min-height:118px; }
+.kpi { min-height:100px; }
 /* Aynı satırdaki özet kartları eşit boyda: kartın üst katmanları sütun yüksekliğini doldurur */
 [data-testid="stColumn"]:has(.kpi) *:has(> .kpi), [data-testid="stColumn"]:has(.kpi) *:has(.kpi) { height:100%; }
 
-.alt-not { color:var(--muted); font-size:.76rem; text-align:center; margin-top:18px; }
+.yan-not { color:#8fa3bb !important; font-size:.72rem; line-height:1.45; margin-top:14px; text-align:center; }
 
 /* ================= GİRİŞ EKRANI =================
    Üstte panelin üst barıyla AYNI turkuaz yansımalı lacivert şerit (alt köşeleri yuvarlak, silik ızgara deseni),
@@ -414,6 +428,12 @@ def kart_basligi(baslik, aciklama="", rozet="", rozet_ton=""):
     sag = f'<span class="rozet {rozet_ton}">{rozet}</span>' if rozet else ""
     html(f'<div class="kart-bas"><div><div class="baslik">{baslik}</div>'
          f'<div class="aciklama">{aciklama}</div></div>{sag}</div>')
+
+
+def ekran_kutusu(anahtar, yukseklik):
+    """Tablo kutusu: içindeki st.dataframe(height="stretch") kutuyu doldurur. Kutunun yüksekliği CSS'te ekran
+    boyuna göre ezilir (st-key-tablo_<anahtar>); böylece sekme aşağı kaydırmadan tek ekrana sığar."""
+    return st.container(height=yukseklik, border=False, key=f"tablo_{anahtar}")
 
 
 def csv_indir(df, dosya, etiket="CSV indir"):
@@ -808,8 +828,8 @@ def nakit_bolumu(k, liste):
                            width="stretch")
     html(nakit_html(satirlar, aylar, kirilim))
     st.caption(f"TL, kuruşlar yuvarlanmıştır · Ödemeler eksi (kırmızı) · {ay_etiketi(aylar[0])} – "
-               f"{ay_etiketi(aylar[-1])} · “Plan” sütunları bekleyen ödemeler ve planlı kayıtlardır · Excel dosyasında "
-               "kuruşlu tutarlar, hareket dökümü ve kod listesi de vardır.")
+               f"{ay_etiketi(aylar[-1])} · “Plan”: bekleyen ve planlı kayıtlar",
+               help="Excel dosyasında kuruşlu tutarlar, hareket dökümü ve kod listesi de vardır.")
 
 
 def hareket_bolumu(k, liste):
@@ -839,16 +859,17 @@ def hareket_bolumu(k, liste):
     renk = {"Gecikti": "color:#b42318;font-weight:600", "Bekliyor": "color:#9a6700;font-weight:600",
             "Plan": "color:#52606d;font-style:italic", "Gerçekleşti": "color:#1a7f37"}
     df = pd.DataFrame(hareket_tablosu(secili))
-    st.dataframe(df.style.map(lambda d: renk.get(d, ""), subset=["Durum"])
-                 .map(lambda d: "color:#b42318" if d else "", subset=["Çıkış"]),
-                 hide_index=True, width="stretch", height=430,
-                 column_config={"Giriş": st.column_config.TextColumn(alignment="right", width="small"),
-                                "Çıkış": st.column_config.TextColumn(alignment="right", width="small"),
-                                "Tarih": st.column_config.TextColumn(width="small"),
-                                "Vade": st.column_config.TextColumn(width="small"),
-                                "Kod": st.column_config.NumberColumn(width="small", help=" · ".join(
-                                    f"{k} {v[0]}" for k, v in KODLAR.items())),
-                                "Durum": st.column_config.TextColumn(width="small")})
+    with ekran_kutusu("hareket", 430):
+        st.dataframe(df.style.map(lambda d: renk.get(d, ""), subset=["Durum"])
+                     .map(lambda d: "color:#b42318" if d else "", subset=["Çıkış"]),
+                     hide_index=True, width="stretch", height="stretch",
+                     column_config={"Giriş": st.column_config.TextColumn(alignment="right", width="small"),
+                                    "Çıkış": st.column_config.TextColumn(alignment="right", width="small"),
+                                    "Tarih": st.column_config.TextColumn(width="small"),
+                                    "Vade": st.column_config.TextColumn(width="small"),
+                                    "Kod": st.column_config.NumberColumn(width="small", help=" · ".join(
+                                        f"{k} {v[0]}" for k, v in KODLAR.items())),
+                                    "Durum": st.column_config.TextColumn(width="small")})
     st.caption("Durum: " + " · ".join(DURUMLAR) + " — “Plan”: ileri tarihli ya da sizin eklediğiniz planlı kayıt. "
                "Excel dosyasında (Nakit akış sekmesindeki düğme) bu döküm filtrelenebilir ve toplamlıdır.")
 
@@ -862,8 +883,9 @@ def yukumluluk_bolumu(firma_id, satirlar):
                           "Ödeme tarihi": tarih_tr(s["odeme_tarihi"])} for s in satirlar])
     renk = {"Gecikti": "color:#b42318;font-weight:600", "Bekliyor": "color:#9a6700;font-weight:600",
             "Ödendi": "color:#1a7f37"}
-    st.dataframe(df_y.style.map(lambda d: renk.get(d, ""), subset=["Durum"]),
-                 hide_index=True, width="stretch", height=380)
+    with ekran_kutusu("yukumluluk", 380):
+        st.dataframe(df_y.style.map(lambda d: renk.get(d, ""), subset=["Durum"]),
+                     hide_index=True, width="stretch", height="stretch")
     csv_indir(df_y, "yukumlulukler.csv")
 
 
@@ -915,8 +937,9 @@ def alacak_bolumu(firma_id):
         if acik:
             df = pd.DataFrame([{"Fatura": a["id"], "Müşteri": a["musteri"], "Vade": tarih_tr(a["vade"]),
                                 "Tutar": tl(a["tutar"]), "Durum": _gun_metni(a["gecikme_gun"])} for a in acik])
-            st.dataframe(df.style.map(lambda d: "color:#b42318;font-weight:600" if "gecikti" in str(d) else "",
-                                      subset=["Durum"]), hide_index=True, width="stretch", height=300)
+            with ekran_kutusu("alacak", 300):
+                st.dataframe(df.style.map(lambda d: "color:#b42318;font-weight:600" if "gecikti" in str(d) else "",
+                                          subset=["Durum"]), hide_index=True, width="stretch", height="stretch")
             csv_indir(df, "acik_alacaklar.csv")
         else:
             st.caption("Tahsil edilmemiş satış faturası yok.")
@@ -929,11 +952,14 @@ def alacak_bolumu(firma_id):
             "Ort. tahsil": "—" if m["ort_tahsil_gun"] is None else f"{m['ort_tahsil_gun']:.0f} gün",
             "Ort. gecikme": "—" if m["ort_gecikme_gun"] is None else f"{m['ort_gecikme_gun']:.0f} gün",
             "Vadesinde": "—" if m["zamaninda_oran"] is None else f"%{m['zamaninda_oran'] * 100:.0f}"} for m in mp])
-        st.dataframe(df_m.style.map(lambda d: "color:#b42318;font-weight:600" if d not in ("–", "") else "",
-                                    subset=["Vadesi geçen"]), hide_index=True, width="stretch", height=300)
-    st.caption("Ortalama tahsil: fatura tarihinden tahsile geçen gün. Ortalama gecikme: vadeden sonra geçen gün "
-               "(vadeden önce ödenen 0). Alacak devir süresi: açık alacak / son 90 günün günlük ortalama satışı. "
-               "Nakit akışında satış parası tahsil günü girer; tahsil edilmemiş fatura vadesinde Bekliyor/Gecikti görünür.")
+        with ekran_kutusu("musteri", 300):
+            st.dataframe(df_m.style.map(lambda d: "color:#b42318;font-weight:600" if d not in ("–", "") else "",
+                                        subset=["Vadesi geçen"]), hide_index=True, width="stretch", height="stretch")
+    st.caption("Göstergeler nasıl hesaplanıyor?",
+               help="Ortalama tahsil: fatura tarihinden tahsile geçen gün. Ortalama gecikme: vadeden sonra geçen gün "
+                    "(vadeden önce ödenen 0). Alacak devir süresi: açık alacak / son 90 günün günlük ortalama satışı. "
+                    "Nakit akışında satış parası tahsil günü girer; tahsil edilmemiş fatura vadesinde Bekliyor/Gecikti "
+                    "görünür.")
 
 
 def cari_bolumu(firma_id):
@@ -954,11 +980,12 @@ def cari_bolumu(firma_id):
     st.write("")
     secim = st.selectbox("Cari hesap ekstresi", [c["karsi_taraf"] for c in liste], key="cari_secim")
     ekstre = cari_ekstre(firma_id, secim)
-    st.dataframe([{"Tarih": tarih_tr(e["tarih"]), "İşlem": e["islem"], "Tutar": tl(e["tutar"]),
-                   "Yürüyen toplam": tl(e["bakiye"])} for e in ekstre], hide_index=True, width="stretch",
-                 height=min(38 * len(ekstre) + 40, 260),
-                 column_config={"Tutar": st.column_config.TextColumn(alignment="right"),
-                                "Yürüyen toplam": st.column_config.TextColumn(alignment="right")})
+    with ekran_kutusu("ekstre", 260):
+        st.dataframe([{"Tarih": tarih_tr(e["tarih"]), "İşlem": e["islem"], "Tutar": tl(e["tutar"]),
+                       "Yürüyen toplam": tl(e["bakiye"])} for e in ekstre], hide_index=True, width="stretch",
+                     height="stretch",
+                     column_config={"Tutar": st.column_config.TextColumn(alignment="right"),
+                                    "Yürüyen toplam": st.column_config.TextColumn(alignment="right")})
 
 
 def saglik_bolumu(firma_id):
@@ -1119,16 +1146,20 @@ def firma_paneli(k, goruntulenen=None):
                 firma_dosyasi_bolumu(firma_id, firma)
             else:
                 asistan_bolumu(k, firma_id)
-        with sag:
-            with st.container(key="uyari_kart"):
-                liste_u = uyarilar(firma_id)
+        with sag, st.container(key="sag_sekmeler"):
+            # Tek ekrana sığsın diye Uyarılar ve Yaklaşanlar alt alta değil, iki sekme (her biri kendi içinde kayar)
+            liste_u = uyarilar(firma_id)
+            onemli = sum(u["seviye"] in ("kritik", "uyari") for u in liste_u)
+            s_uyari, s_yakl = st.tabs([f":material/warning: Uyarılar ({onemli})" if onemli else ":material/check_circle: Uyarılar",
+                                       ":material/event_upcoming: Yaklaşan ödeme ve tahsilatlar"])
+            with s_uyari, st.container(key="uyari_kart"):
                 kart_basligi("Uyarılar", "Dikkat etmeniz gerekenler",
-                             f"{sum(u['seviye'] in ('kritik', 'uyari') for u in liste_u)} önemli" if
-                             any(u["seviye"] in ("kritik", "uyari") for u in liste_u) else "Sorun yok",
+                             f"{onemli} önemli" if onemli else "Sorun yok",
                              "kirmizi" if any(u["seviye"] == "kritik" for u in liste_u) else "yesil")
                 st.write("")
                 html(uyarilar_html(liste_u))
-            yaklasan_bolumu(firma_id, satirlar, None if salt_okunur else k)
+            with s_yakl:
+                yaklasan_bolumu(firma_id, satirlar, None if salt_okunur else k)
     with s_gg:
         grafik_bolumu(firma_id, df, pencere)
     with s_saglik:
@@ -1174,8 +1205,6 @@ def firma_paneli(k, goruntulenen=None):
                     hide_index=True, width="stretch")
             else:
                 st.caption("Henüz talebiniz yok.")
-    html('<div class="alt-not">Demo prototip · Tüm firmalar ve rakamlar kurgusaldır · '
-         'Veriler bu bilgisayarda işlenir</div>')
 
 
 def ozet_kartlari(firma_id, bu_ay, geciken, yaklasan, df, pencere):
@@ -1412,6 +1441,8 @@ def yan_menu(k):
         if st.button("Çıkış yap", icon=":material/logout:", width="stretch"):
             st.session_state.clear()
             st.rerun()
+        html('<div class="yan-not">Demo prototip · tüm firmalar ve rakamlar kurgusaldır · '
+             'veriler bu bilgisayarda işlenir</div>')
 
 
 # ---------- ANA AKIŞ ----------
